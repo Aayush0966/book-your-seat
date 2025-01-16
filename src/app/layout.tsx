@@ -1,15 +1,13 @@
 
 import type { Metadata } from 'next';
-import { Roboto } from 'next/font/google';
 import '@/app/styles/globals.css';
-import Navigation from '@/components/Navigation';
 import { SessionProvider } from 'next-auth/react';
 
 
-const roboto = Roboto({
-  variable: '--font-roboto',
-  weight: '500'
-});
+// const roboto = Roboto({
+//   variable: '--font-roboto',
+//   weight: '500'
+// });
 
 export const metadata: Metadata = {
   title: 'Create Next App',
@@ -24,10 +22,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${roboto.variable} antialiased`}
+        className={`antialiased`}
       >
         <SessionProvider>
-        <Navigation />
         {children}
         </SessionProvider>
       </body>
