@@ -1,11 +1,11 @@
-import { fetchNowShowingShows } from "@/services/showServices";
+import { fetchMoviesWithShows } from "@/services/showServices";
 import MovieCard from "./MovieCard";
 import { Film, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Movie } from "@/types/movie";
 
 const NowShowingSection = async () => {
-  const shows = await fetchNowShowingShows();
+  const shows = await fetchMoviesWithShows('ACTIVE');
 
   return (
     <section className="bg-background dark:bg-dark-background py-20 px-4 md:px-8">
@@ -45,7 +45,7 @@ const NowShowingSection = async () => {
                 }}
               >
                 <div className="rounded-xl" />
-                <MovieCard {...show.movie as Movie} />
+                <MovieCard {...show as Movie} />
                
               </div>
             ))}
