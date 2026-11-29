@@ -6,7 +6,7 @@ import { MovieWithShows } from "@/types/movie";
 const ShowInfo = ({ movie }: { movie: MovieWithShows }) => {
   return (
     <div className="w-full lg:col-span-4">
-      <Card className="bg-white/50 backdrop-blur-sm border-none shadow-lg overflow-hidden">
+      <Card className="bg-black/55 text-white backdrop-blur-md border border-white/10 shadow-xl overflow-hidden">
         <CardContent className="p-0">
           <div className="aspect-[2/3] sm:aspect-[3/4] md:aspect-[2/3] relative overflow-hidden max-w-full">
             <img
@@ -35,21 +35,21 @@ const ShowInfo = ({ movie }: { movie: MovieWithShows }) => {
 
           <div className="p-3 sm:p-4 md:p-6 space-y-4 sm:space-y-5 md:space-y-6">
             <div className="grid grid-cols-3 gap-2 sm:gap-3 md:gap-4">
-              <div className="text-center p-2 sm:p-3 rounded-lg sm:rounded-xl bg-white/50 backdrop-blur-sm hover:bg-white/60 transition-all active:scale-95 touch-manipulation min-w-0">
+              <div className="text-center p-2 sm:p-3 rounded-lg sm:rounded-xl bg-white/10 hover:bg-white/15 transition-all active:scale-95 touch-manipulation min-w-0">
                 <Clock className="w-4 h-4 sm:w-5 sm:h-5 mx-auto mb-1 text-primary flex-shrink-0" />
-                <span className="text-xs sm:text-sm font-medium text-gray-700 block truncate">{movie.duration}</span>
+                <span className="text-xs sm:text-sm font-medium text-white/85 block truncate">{movie.duration}</span>
               </div>
               
-              <div className="text-center p-2 sm:p-3 rounded-lg sm:rounded-xl bg-white/50 backdrop-blur-sm hover:bg-white/60 transition-all active:scale-95 touch-manipulation min-w-0">
+              <div className="text-center p-2 sm:p-3 rounded-lg sm:rounded-xl bg-white/10 hover:bg-white/15 transition-all active:scale-95 touch-manipulation min-w-0">
                 <Calendar className="w-4 h-4 sm:w-5 sm:h-5 mx-auto mb-1 text-primary flex-shrink-0" />
-                <span className="text-xs sm:text-sm font-medium text-gray-700 block truncate">
+                <span className="text-xs sm:text-sm font-medium text-white/85 block truncate">
                   {new Date(movie.releaseDate * 1000).getFullYear()}
                 </span>
               </div>
 
-              <div className="text-center p-2 sm:p-3 rounded-lg sm:rounded-xl bg-white/50 backdrop-blur-sm hover:bg-white/60 transition-all active:scale-95 touch-manipulation min-w-0">
+              <div className="text-center p-2 sm:p-3 rounded-lg sm:rounded-xl bg-white/10 hover:bg-white/15 transition-all active:scale-95 touch-manipulation min-w-0">
                 <Film className="w-4 h-4 sm:w-5 sm:h-5 mx-auto mb-1 text-primary flex-shrink-0" />
-                <span className="text-xs sm:text-sm font-medium text-gray-700 block truncate">
+                <span className="text-xs sm:text-sm font-medium text-white/85 block truncate">
                   {movie.language || 'N/A'}
                 </span>
               </div>
@@ -57,7 +57,7 @@ const ShowInfo = ({ movie }: { movie: MovieWithShows }) => {
 
             <div className="min-w-0">
               <h3 className="text-base sm:text-lg font-semibold mb-2">Synopsis</h3>
-              <p className="text-gray-700 hover:text-gray-900 text-sm sm:text-base leading-relaxed bg-white/30 hover:bg-white/60 backdrop-blur-sm p-3 sm:p-4 rounded-lg transition-all break-words">
+              <p className="text-white/80 text-sm sm:text-base leading-relaxed bg-white/5 p-3 sm:p-4 rounded-lg transition-all break-words">
                 {movie.description}
               </p>
             </div>
@@ -67,7 +67,7 @@ const ShowInfo = ({ movie }: { movie: MovieWithShows }) => {
                 <h3 className="text-base sm:text-lg font-semibold mb-2">Director</h3>
                 <Badge
                   variant="outline"
-                  className="bg-white/50 backdrop-blur-sm border-primary/20 text-gray-700 text-xs sm:text-sm max-w-full truncate"
+                  className="bg-white/10 border-white/15 text-white/85 text-xs sm:text-sm max-w-full truncate"
                 >
                   {movie.director}
                 </Badge>
@@ -82,7 +82,7 @@ const ShowInfo = ({ movie }: { movie: MovieWithShows }) => {
                     <Badge
                       key={index}
                       variant="outline"
-                      className="bg-white/50 backdrop-blur-sm border-primary/20 text-gray-700 hover:bg-white/60 transition-all text-xs sm:text-sm active:scale-95 touch-manipulation flex-shrink-0 max-w-full truncate"
+                      className="bg-white/10 border-white/15 text-white/85 hover:bg-white/20 transition-all text-xs sm:text-sm active:scale-95 touch-manipulation flex-shrink-0 max-w-full truncate"
                     >
                       {actor}
                     </Badge>

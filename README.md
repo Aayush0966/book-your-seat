@@ -8,6 +8,14 @@
 
 A modern, full-stack movie ticket booking platform built with Next.js 15, featuring real-time seat selection, secure payment integration, and comprehensive admin management.
 
+## 👀 Trying the demo
+
+- **Browse without an account**: the home page, movie pages, ticket rates and contact page are public.
+- **Book in one click**: when you pick a showtime you are asked to sign in. Press **Try the demo account** (or **Use the demo account** on the home page) and you land straight back on the movie you were booking.
+- **Watchlist**: tap the heart on any poster to save it; the **Watchlist** filter shows your saved films (stored in your browser).
+- **Search and filter**: search by title, actor or director and filter by genre, for films now showing or coming soon.
+- **Demo coupon**: `WELCOME10` takes 10% off at checkout (created by the seed script).
+
 ## 🧪 Test Credentials
 
 ### 🔐 User Login Credentials
@@ -157,7 +165,8 @@ npx prisma generate
 # Run database migrations
 npx prisma migrate deploy
 
-# Seed the database (optional)
+# Seed demo data (screens, 8 movies with TMDB artwork, a week of shows,
+# the test user below and the WELCOME10 coupon). Safe to re-run.
 npm run prisma:seed
 ```
 

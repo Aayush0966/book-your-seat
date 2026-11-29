@@ -44,7 +44,7 @@ const ProfileDropdown = ( ) => {
           className="flex items-center space-x-2 hover:bg-primary/10 rounded-full p-2"
           aria-label="User menu"
         >
-          <User className="h-6 w-6 text-dark-text" />
+          <User className="h-6 w-6 text-white" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-56">

@@ -1,187 +1,85 @@
 'use client'
-import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
-import { Movie } from '@/types/movie';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { Clock, Calendar, Eye, Ticket, Bell, Loader2 } from 'lucide-react';
+import { Heart, Ticket, CalendarDays } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { Movie } from '@/types/movie';
+import { daysUntil, formatReleaseDate, formatRuntime, genreList } from '@/lib/movieFormat';
+import { useWatchlist } from '@/lib/useWatchlist';
 
 interface MovieCardProps {
   movie: Movie;
+  priority?: boolean;
 }
 
-const MovieCard = ({ movie }: MovieCardProps) => {
-  const [isHovered, setIsHovered] = useState(false);
-  const [isBookingLoading, setIsBookingLoading] = useState(false);
-  const router = useRouter();
+const MovieCard = ({ movie, priority = false }: MovieCardProps) => {
+  const { has, toggle } = useWatchlist();
+  if (!movie || movie.id == null) return null;
 
-  if (!movie) return null;
+  const id = movie.id;
+  const upcoming = movie.status === 'UPCOMING';
+  const days = daysUntil(movie.releaseDate);
+  const genres = genreList(movie.genres).slice(0, 2);
+  const saved = has(id);
 
-  const { title, posterUrl, duration, releaseDate, genres, description } = movie;
-
-  // Reset loading state when component unmounts or after navigation
-  useEffect(() => {
-    return () => {
-      setIsBookingLoading(false);
-    };
-  }, []);
-
-  const calculateDaysUntil = (date: string): number => {
-    const today = new Date();
-    const release = new Date(date);
-    const diffTime = release.getTime() - today.getTime();
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  };
-
-  const daysUntil = calculateDaysUntil(new Date(releaseDate).toISOString());
-  const isReleased = daysUntil <= 0;
-
-  const handleCardClick = () => {
-    if (!isBookingLoading) {
-      router.push(`/show/${movie.id}`);
-    }
-  };
-
-  const handleBookNowClick = (e: React.MouseEvent) => {
-    e.stopPropagation(); // Prevent card click
-    if (isReleased && !isBookingLoading) {
-      setIsBookingLoading(true);
-      // Navigate immediately to show loading state
-      router.push(`/show/${movie.id}`);
-      
-      // Reset loading state after a delay in case navigation fails
-      setTimeout(() => {
-        setIsBookingLoading(false);
-      }, 3000);
-    }
-  };
-
-  const handleNotifyClick = (e: React.MouseEvent) => {
-    e.stopPropagation(); // Prevent card click
-    // Handle notify me functionality here
-    console.log('Notify me clicked for:', title);
+  const onSave = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const added = toggle(id);
+    toast.success(added ? `${movie.title} added to your watchlist` : `${movie.title} removed from your watchlist`);
   };
 
   return (
-    <motion.div
-      className="relative w-full h-[450px] rounded-xl overflow-hidden cursor-pointer group"
-      whileHover={{ scale: 1.02 }}
-      transition={{ duration: 0.2 }}
-      onHoverStart={() => setIsHovered(true)}
-      onHoverEnd={() => setIsHovered(false)}
-      onClick={handleCardClick}
-    >
-      {/* Poster Image with Gradient Overlay */}
-      <div className="relative w-full h-full">
-        <Image
-          src={posterUrl}
-          alt={title}
-          fill
-          sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-          className="object-cover transition-transform duration-500 group-hover:scale-110"
-          priority
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-      </div>
+    <motion.article whileHover={{ y: -6 }} transition={{ type: 'spring', stiffness: 300, damping: 22 }} className="group">
+      <Link href={`/show/${id}`} className="block focus:outline-none" aria-label={`${movie.title}: ${upcoming ? 'details' : 'showtimes and tickets'}`}>
+        <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-white/5 ring-1 ring-white/10 transition duration-300 group-hover:ring-primary/60 group-hover:shadow-[0_18px_50px_-12px_rgba(231,76,60,0.45)] group-focus-visible:ring-2 group-focus-visible:ring-primary">
+          <Image
+            src={movie.posterUrl}
+            alt={`${movie.title} poster`}
+            fill
+            priority={priority}
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            className="object-cover transition duration-500 group-hover:scale-105"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent opacity-70 transition group-hover:opacity-100" />
 
-
-      {/* Days Until Release Badge */}
-      {!isReleased && (
-        <div className="absolute top-4 right-4 z-10">
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="bg-black/70 backdrop-blur-sm text-white px-3 py-1 rounded-lg text-sm"
+          <span className="absolute left-2.5 top-2.5 rounded bg-black/60 px-1.5 py-0.5 text-[11px] font-bold text-white backdrop-blur">
+            {movie.ageRating}
+          </span>
+          <button
+            type="button"
+            onClick={onSave}
+            aria-pressed={saved}
+            aria-label={saved ? `Remove ${movie.title} from watchlist` : `Add ${movie.title} to watchlist`}
+            className={`absolute right-2.5 top-2.5 grid h-9 w-9 place-items-center rounded-full backdrop-blur transition ${
+              saved ? 'bg-primary text-white' : 'bg-black/50 text-white/90 hover:bg-black/70'
+            }`}
           >
-            {daysUntil} days left
-          </motion.div>
+            <Heart className={`h-4 w-4 ${saved ? 'fill-current' : ''}`} />
+          </button>
+
+          {upcoming && (
+            <span className="absolute bottom-3 left-2.5 inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs font-bold text-black">
+              <CalendarDays className="h-3.5 w-3.5" />
+              {days === 0 ? 'Out today' : days === 1 ? 'Tomorrow' : `In ${days} days`}
+            </span>
+          )}
+          {!upcoming && (
+            <span className="absolute inset-x-2.5 bottom-3 hidden translate-y-2 items-center justify-center gap-2 rounded-full bg-primary py-2 text-sm font-semibold text-white opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100 md:flex">
+              <Ticket className="h-4 w-4" />
+              Book tickets
+            </span>
+          )}
         </div>
-      )}
-
-      {/* Content Overlay */}
-      <motion.div
-        className="absolute inset-0 p-6 flex flex-col justify-end transform translate-y-[100%] group-hover:translate-y-0 transition-transform duration-300"
-        style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.7) 50%, transparent 100%)' }}
-      >
-        <motion.div
-          initial={false}
-          animate={{ opacity: isHovered ? 1 : 0, y: isHovered ? 0 : 20 }}
-          transition={{ duration: 0.2 }}
-          className="space-y-4"
-        >
-          {/* Title */}
-          <h3 className="text-2xl font-bold text-white line-clamp-2">{title}</h3>
-
-          {/* Genre Tags */}
-          <div className="flex flex-wrap gap-2">
-            {(genres as String[]).map((g, index) => (
-              <span
-                key={index}
-                className="px-2 py-1 text-xs font-medium text-white bg-white/20 backdrop-blur-sm rounded-full"
-              >
-                {g}
-              </span>
-            ))}
-          </div>
-
-          {/* Movie Info */}
-          <div className="flex items-center space-x-4 text-white/80 text-sm">
-            <div className="flex items-center">
-              <Clock className="w-4 h-4 mr-1" />
-              <span>{duration}</span>
-            </div>
-            <div className="flex items-center">
-              <Calendar className="w-4 h-4 mr-1" />
-              <span>{new Date(releaseDate).toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}</span>
-            </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex items-center space-x-3 pt-2">
-            <motion.button
-              whileHover={{ scale: isBookingLoading ? 1 : 1.05 }}
-              whileTap={{ scale: isBookingLoading ? 1 : 0.95 }}
-              onClick={isReleased ? handleBookNowClick : handleNotifyClick}
-              disabled={isBookingLoading}
-              className={`flex-1 py-2 px-4 rounded-lg font-medium flex items-center justify-center space-x-2 transition-all duration-200 ${
-                isReleased
-                  ? isBookingLoading
-                    ? 'bg-primary/70 text-white cursor-not-allowed'
-                    : 'bg-primary text-white hover:bg-primary/90'
-                  : 'bg-gradient-to-r from-purple-600 to-blue-600 text-white hover:from-purple-500 hover:to-blue-500'
-              }`}
-            >
-              {isReleased ? (
-                isBookingLoading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Loading...</span>
-                  </>
-                ) : (
-                  <>
-                    <Ticket className="w-4 h-4" />
-                    <span>Book Now</span>
-                  </>
-                )
-              ) : (
-                <>
-                  <Bell className="w-4 h-4" />
-                  <span>Notify Me</span>
-                </>
-              )}
-            </motion.button>
-            <motion.button
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.9 }}
-              className="p-2 bg-white/10 backdrop-blur-sm rounded-lg hover:bg-white/20"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <Eye className="w-5 h-5 text-white" />
-            </motion.button>
-          </div>
-        </motion.div>
-      </motion.div>
-    </motion.div>
+        <div className="mt-3 px-0.5">
+          <h3 className="line-clamp-1 font-semibold text-white">{movie.title}</h3>
+          <p className="mt-0.5 line-clamp-1 text-sm text-white/55">
+            {upcoming ? `Opens ${formatReleaseDate(movie.releaseDate)}` : [formatRuntime(movie.duration), ...genres].filter(Boolean).join(' · ')}
+          </p>
+        </div>
+      </Link>
+    </motion.article>
   );
 };
 

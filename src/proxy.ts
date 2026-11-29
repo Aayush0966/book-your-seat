@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import {getToken} from 'next-auth/jwt'
 
+const PUBLIC_PAGES = ['/home', '/show', '/ticket-rate', '/contact']
+
 export async function proxy(request: NextRequest) {
   // Skip middleware for service worker and static files
   if (request.nextUrl.pathname === '/sw.js' || 
@@ -38,9 +40,12 @@ export async function proxy(request: NextRequest) {
   }
 
   if (!token) {
-    const isAuthPage = request.nextUrl.pathname.startsWith('/auth') ||
-                       request.nextUrl.pathname.startsWith('/api/auth')
-    if (!isAuthPage) {
+    const path = request.nextUrl.pathname
+    const isAuthPage = path.startsWith('/auth') || path.startsWith('/api/auth')
+    // Visitors can browse the catalogue, movie pages and prices without an
+    // account; signing in is only needed to book, pay or see tickets.
+    const isPublicPage = PUBLIC_PAGES.some(p => path === p || path.startsWith(p + '/'))
+    if (!isAuthPage && !isPublicPage) {
       const redirectUrl = new URL('/auth', request.url)
       redirectUrl.searchParams.set('callbackUrl', request.url)
       return NextResponse.redirect(redirectUrl)

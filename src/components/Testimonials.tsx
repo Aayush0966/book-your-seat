@@ -62,7 +62,7 @@ export default function Testimonials() {
             {testimonials.map((testimonial, index) => (
               <Card
                 key={testimonial.id}
-                className={`absolute inset-0 transition-all duration-700 transform ${
+                className={`absolute inset-0 border-white/10 bg-[#140c0d] text-white transition-all duration-700 transform ${
                   index === activeIndex
                     ? "opacity-100 z-10 translate-y-0"
                     : "opacity-0 z-0 translate-y-4"
