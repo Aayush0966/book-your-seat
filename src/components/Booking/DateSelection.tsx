@@ -7,6 +7,8 @@ import ShowInfo from '../Show/showInfo';
 import React, { useEffect, useState } from 'react';
 import { cn, SCREEN_TYPES, getScreenTypeDisplayName } from '@/lib/utils';
 import { useBooking } from '@/context/bookingContext';
+import { useSession } from 'next-auth/react';
+import toast from 'react-hot-toast';
 import {  MovieWithShows, Show, ScreenType } from '@/types/movie';
 
 interface DateRange {
@@ -290,7 +292,7 @@ const DateSelection = ({movie}: {movie: MovieWithShows}) => {
             <div className="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 lg:px-8">
                 <div className="grid lg:grid-cols-12 gap-3 sm:gap-4 md:gap-6 lg:gap-8">
                     <div className="lg:col-span-8 space-y-3 sm:space-y-4 md:space-y-6">
-                        <Card className="bg-white/50 backdrop-blur-sm border-none shadow-lg">
+                        <Card className="bg-black/55 text-white backdrop-blur-md border border-white/10 shadow-xl">
                             <CardContent className="p-3 sm:p-4 md:p-6">
                                 <div className="flex items-center gap-2 mb-3 sm:mb-4">
                                     <Monitor className="w-3 h-3 sm:w-4 sm:h-4 md:w-5 md:h-5 text-primary" />
@@ -320,6 +322,28 @@ const DateSelection = ({movie}: {movie: MovieWithShows}) => {
         }
     };
 
+    // Open on the first day that still has a showtime, instead of an empty
+    // "select a date" prompt.
+    const autoPicked = React.useRef(false);
+    useEffect(() => {
+        if (autoPicked.current || selectedDate || movie?.status !== 'ACTIVE' || !dateRange.length) return;
+        const now = Date.now();
+        const hasShowOn = (day: Date) =>
+            movie.shows.some((show) => {
+                if (show.screen?.type && show.screen.type !== selectedScreenType) return false;
+                const start = new Date(show.startDate * 1000); start.setHours(0, 0, 0, 0);
+                const end = new Date(show.endDate * 1000);
+                if (day < start || day > end) return false;
+                const t = new Date(show.showTime * 1000);
+                const at = new Date(day); at.setHours(t.getHours(), t.getMinutes(), 0, 0);
+                return at.getTime() > now;
+            });
+        const first = dateRange.find((d) => hasShowOn(d.date)) ?? dateRange[0];
+        autoPicked.current = true;
+        handleDateSelect(first.date);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [dateRange]);
+
     const handleDateSelect = (date: Date) => {
         console.log('📅 DEBUG: Date selected:', {
             date: date.toDateString(),
@@ -336,8 +360,19 @@ const DateSelection = ({movie}: {movie: MovieWithShows}) => {
         setError('');
     };
 
+    const { status: sessionStatus } = useSession();
+
     const handleBook = () => {
-        const show = movie.shows.find((show) => show.screen?.type === selectedScreenType && show.showTime === selectedTime)
+        // Browsing is open to everyone; choosing seats needs an account.
+        if (sessionStatus === 'unauthenticated') {
+            toast('Sign in (or use the demo account) to choose your seats');
+            window.location.href = `/auth?callbackUrl=${encodeURIComponent(window.location.pathname)}`;
+            return;
+        }
+        // Look the show up among the ones listed for the chosen date: their
+        // showTime is moved onto that date, so it only matches movie.shows on
+        // a show's first day.
+        const show = availableShows.find((show) => show.screen?.type === selectedScreenType && show.showTime === selectedTime)
         if (show) {
             setSelectedShow(show)
         }
@@ -351,7 +386,7 @@ const DateSelection = ({movie}: {movie: MovieWithShows}) => {
                 <ShowInfo movie={movie} />
                 
                 { movie.status === 'ACTIVE' && <div className="w-full lg:col-span-8 space-y-3 sm:space-y-4 md:space-y-6">
-                    <Card className="bg-white/50 backdrop-blur-sm border-none shadow-lg">
+                    <Card className="bg-black/55 text-white backdrop-blur-md border border-white/10 shadow-xl">
                         <CardContent className="p-3 sm:p-4 md:p-6">
                             <div className="flex items-center gap-2 mb-2 sm:mb-3 md:mb-4">
                                 <Monitor className="w-3 h-3 sm:w-4 sm:h-4 md:w-5 md:h-5 text-primary flex-shrink-0" />
@@ -415,7 +450,7 @@ const DateSelection = ({movie}: {movie: MovieWithShows}) => {
                 </div>}
                 {
                     movie.status === 'UPCOMING' && <div className="w-full lg:col-span-8 space-y-3 sm:space-y-4 md:space-y-6">
-                    <Card className="bg-white/50 backdrop-blur-sm border-none shadow-lg">
+                    <Card className="bg-black/55 text-white backdrop-blur-md border border-white/10 shadow-xl">
                     <CardContent className="p-3 sm:p-4 md:p-6">
                     <div className="flex items-center gap-2 justify-center">
                         <Timer className="w-3 h-3 sm:w-4 sm:h-4 md:w-5 md:h-5 mt-1 sm:mt-2 md:mt-4 text-primary flex-shrink-0" />

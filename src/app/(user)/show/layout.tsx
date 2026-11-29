@@ -21,7 +21,7 @@ export default function RootLayout({
 }>) {
   return (
         <BookingProvider>
-        {children}
+          <div className="min-h-screen bg-[#0c0708]">{children}</div>
         </BookingProvider>
   );
 }

@@ -16,32 +16,52 @@ interface AuthProps {
 }
 
 
-const SignInForm = ({ showPassword, setShowPassword }: AuthProps) => {
-  const router = useRouter()
-  const [loading, setLoading] = useState(false)
+// The public demo account (also listed in the README).
+export const DEMO_EMAIL = 'test@gmail.com';
+export const DEMO_PASSWORD = 'test123';
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true)
-    const formData = new FormData(e.target as HTMLFormElement);
-    const email = formData.get("email")
-    const password = formData.get("password")
-    
-    const response = await verifyUser({email, password} as CredentialsType);
+// Where to go after signing in: the page that sent you here, if it is on this site.
+const afterSignIn = () => {
+  try {
+    const raw = new URLSearchParams(window.location.search).get('callbackUrl');
+    if (raw) {
+      const url = new URL(raw, window.location.origin);
+      if (url.origin === window.location.origin && !url.pathname.startsWith('/auth')) {
+        return url.pathname + url.search + url.hash;
+      }
+    }
+  } catch {
+    // fall through to home
+  }
+  return '/home';
+};
+
+const SignInForm = ({ showPassword, setShowPassword }: AuthProps) => {
+  const [loading, setLoading] = useState<false | 'form' | 'demo'>(false)
+
+  const signInWith = async (credentials: CredentialsType, mode: 'form' | 'demo') => {
+    setLoading(mode)
+    const response = await verifyUser(credentials);
     if (response?.error) {
       setLoading(false)
       toast.error(response.error)
       return;
     }
-    
-    // Success! Redirect to home page
-    toast.success("Signed in successfully!")
-    // Use window.location for full page reload to ensure session is loaded
-    window.location.href = '/home'
+    toast.success(mode === 'demo' ? "Signed in to the demo account" : "Signed in successfully!")
+    // Full page load so the new session is picked up everywhere.
+    window.location.href = afterSignIn()
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const formData = new FormData(e.target as HTMLFormElement);
+    const email = formData.get("email")
+    const password = formData.get("password")
+    await signInWith({email, password} as CredentialsType, 'form');
   };
 
   return (
-    <motion.form 
+    <motion.form
       className="space-y-6"
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
@@ -106,11 +126,11 @@ const SignInForm = ({ showPassword, setShowPassword }: AuthProps) => {
       <button
         type="submit"
         className="relative cursor-pointer w-full group"
-        disabled = {loading}
+        disabled = {!!loading}
       >
         <div className="absolute inset-0 bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded-xl blur-lg opacity-50 group-hover:opacity-75 transition-opacity duration-200" />
         <div className="relative w-full py-4 bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 rounded-xl text-white font-medium transform hover:translate-y-[-1px] transition-all duration-200">
-          {loading ? (
+          {loading === 'form' ? (
             <span className="flex items-center justify-center">
               <Loader2 className="w-5 h-5 mr-2 text-white animate-spin" />
               Signing In...
@@ -120,6 +140,28 @@ const SignInForm = ({ showPassword, setShowPassword }: AuthProps) => {
           )}
         </div>
       </button>
+
+      <div className="flex items-center gap-3 text-xs uppercase tracking-wider text-gray-500">
+        <span className="h-px flex-1 bg-white/10" />
+        Just looking around?
+        <span className="h-px flex-1 bg-white/10" />
+      </div>
+      <button
+        type="button"
+        id="demo-login"
+        disabled={!!loading}
+        onClick={() => signInWith({ email: DEMO_EMAIL, password: DEMO_PASSWORD } as CredentialsType, 'demo')}
+        className="w-full rounded-xl border border-white/15 bg-white/5 py-3.5 font-medium text-white transition-colors hover:bg-white/10 disabled:opacity-60"
+      >
+        {loading === 'demo' ? (
+          <span className="flex items-center justify-center"><Loader2 className="mr-2 h-5 w-5 animate-spin" />Opening the demo…</span>
+        ) : (
+          'Try the demo account'
+        )}
+      </button>
+      <p className="text-center text-xs text-gray-500">
+        Signs you in as {DEMO_EMAIL}. Payments use eSewa and Khalti test mode, so no real money moves.
+      </p>
     </motion.form>
   );
 };
@@ -264,8 +306,8 @@ const SignupForm = ({ setLogin, showPassword, setShowPassword }: AuthProps) => {
         </div>
         <span className="ml-3 text-sm text-gray-400 group-hover:text-gray-300 transition-all duration-200">
           I agree to the{' '}
-          <button 
-            type="button" 
+          <button
+            type="button"
             className="text-purple-400 hover:text-purple-300 focus:outline-none focus:text-purple-300 transition-all duration-200"
           >
             Terms & Conditions

@@ -124,3 +124,9 @@ body {
 .animate-premium-float {
   animation: premium-float 2.4s ease-in-out infinite;
 }
+
+@layer utilities {
+  /* Horizontal rails (hero posters, genre chips) scroll without a visible bar. */
+  .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+}

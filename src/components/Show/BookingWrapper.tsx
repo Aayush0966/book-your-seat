@@ -33,7 +33,7 @@ const BookingWrapper: React.FC<BookingWrapperProps> = ({ movie }) => {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.5 }}
-      className="min-h-screen pt-16 sm:pt-20 md:pt-24 pb-6 sm:pb-8 px-3 sm:px-4 md:px-6 lg:px-8"
+      className="min-h-screen bg-[#0c0708] pt-20 sm:pt-24 md:pt-28 pb-10 px-3 sm:px-4 md:px-6 lg:px-8"
       style={{
         backgroundImage: `linear-gradient(rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.7)), url(${movie.backdropUrl})`,
         backgroundSize: 'cover',

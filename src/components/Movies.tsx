@@ -1,69 +1,158 @@
 "use client"
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import NowShowingSection from './NowShowingSection';
-import UpcomingSection from './UpcomingSection';
+import React, { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Search, X, Heart, Film } from 'lucide-react';
+import MovieCard from './MovieCard';
 import { Movie } from '@/types/movie';
+import { genreList } from '@/lib/movieFormat';
+import { useWatchlist } from '@/lib/useWatchlist';
 
 interface MoviesProps {
   activeShows: Movie[];
   upcomingShows: Movie[];
 }
 
+type Tab = 'now' | 'soon';
+
+const castList = (casts: unknown): string[] => (Array.isArray(casts) ? casts.map(String) : []);
+
 const Movies: React.FC<MoviesProps> = ({ activeShows, upcomingShows }) => {
-    const [activeTab, setActiveTab] = useState<'nowShowing' | 'upcoming'>('nowShowing');
+  const [tab, setTab] = useState<Tab>('now');
+  const [query, setQuery] = useState('');
+  const [genre, setGenre] = useState<string>('All');
+  const [savedOnly, setSavedOnly] = useState(false);
+  const { ids: saved } = useWatchlist();
 
-    return (
-        <div className="w-full mx-auto px-4 py-8 bg-gradient-to-br from-slate-50 via-white to-slate-100 min-h-screen">
-            {/* Tabs */}
-            <div className="flex flex-col items-center mb-12">
-                <h2 className="text-5xl font-bold text-slate-800 mb-8 tracking-tight">
-                    <span className="bg-gradient-to-r from-red-500 via-red-600 to-red-700 bg-clip-text text-transparent">
-                        Browse Movies
-                    </span>
-                </h2>
-                <div className="inline-flex rounded-xl border border-red-500/20 p-1.5 bg-white/90 backdrop-blur-sm shadow-xl hover:shadow-red-500/10 transition-all duration-300">
-                    <button
-                        onClick={() => setActiveTab('nowShowing')}
-                        className={`px-10 py-4 rounded-lg text-sm font-medium transition-all duration-300 ${
-                            activeTab === 'nowShowing'
-                                ? 'bg-gradient-to-r from-red-500 to-red-700 text-white shadow-lg shadow-red-500/30'
-                                : 'text-red-400 hover:bg-slate-100'
-                        }`}
-                    >
-                        Now Showing
-                    </button>
-                    <button
-                        onClick={() => setActiveTab('upcoming')}
-                        className={`px-10 py-4 rounded-lg text-sm font-medium transition-all duration-300 ${
-                            activeTab === 'upcoming'
-                                ? 'bg-gradient-to-r from-red-500 to-red-700 text-white shadow-lg shadow-red-500/30'
-                                : 'text-red-400 hover:bg-slate-100'
-                        }`}
-                    >
-                        Upcoming
-                    </button>
-                </div>
-            </div>
+  const source = tab === 'now' ? activeShows : upcomingShows;
+  const genres = useMemo(() => {
+    const all = new Set<string>();
+    source.forEach((m) => genreList(m.genres).forEach((g) => all.add(g)));
+    return ['All', ...Array.from(all).sort()];
+  }, [source]);
 
-            {/* Content Sections */}
-            <AnimatePresence mode="wait">
-                <motion.div
-                    key={activeTab}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -20 }}
-                    transition={{ duration: 0.5, ease: "easeOut" }}
-                >
-                    {activeTab === 'nowShowing' ? (
-                        <NowShowingSection shows={activeShows} />
-                    ) : (
-                        <UpcomingSection onClick={() => setActiveTab('nowShowing')} shows={upcomingShows} />
-                    )}
-                </motion.div>
-            </AnimatePresence>
+  const q = query.trim().toLowerCase();
+  const shown = source.filter((m) => {
+    if (genre !== 'All' && !genreList(m.genres).includes(genre)) return false;
+    if (savedOnly && (m.id == null || !saved.includes(m.id))) return false;
+    if (!q) return true;
+    return [m.title, m.director, ...castList(m.casts)].some((v) => String(v).toLowerCase().includes(q));
+  });
+  const filtering = q || genre !== 'All' || savedOnly;
+
+  const switchTab = (t: Tab) => {
+    setTab(t);
+    setGenre('All');
+  };
+  const clear = () => {
+    setQuery('');
+    setGenre('All');
+    setSavedOnly(false);
+  };
+
+  return (
+    <div id="movies" className="container mx-auto scroll-mt-24 px-4 md:px-8">
+      <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+        <div>
+          <h2 className="text-3xl font-black tracking-tight text-white md:text-4xl">What&apos;s on</h2>
+          <p className="mt-1 text-white/60">Pick a film, choose a seat, and you&apos;re in.</p>
         </div>
-    );
+        <div role="tablist" aria-label="Movies" className="inline-flex self-start rounded-full bg-white/5 p-1 ring-1 ring-white/10">
+          {([['now', 'Now showing', activeShows.length], ['soon', 'Coming soon', upcomingShows.length]] as const).map(([key, label, n]) => (
+            <button
+              key={key}
+              role="tab"
+              aria-selected={tab === key}
+              onClick={() => switchTab(key)}
+              className={`rounded-full px-4 py-2 text-sm font-semibold transition md:px-5 ${
+                tab === key ? 'bg-white text-black' : 'text-white/70 hover:text-white'
+              }`}
+            >
+              {label} <span className={tab === key ? 'text-black/50' : 'text-white/40'}>{n}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Search and filters */}
+      <div className="mt-7 flex flex-col gap-3 lg:flex-row lg:items-center">
+        <label className="relative block lg:w-80">
+          <span className="sr-only">Search movies, actors or directors</span>
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search titles, actors, directors"
+            className="w-full rounded-full border border-white/10 bg-white/5 py-2.5 pl-10 pr-10 text-base text-white placeholder:text-white/40 focus:border-primary/70 focus:outline-none focus:ring-2 focus:ring-primary/30 md:text-sm"
+          />
+          {query && (
+            <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-white/50 hover:text-white">
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </label>
+        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:flex-wrap lg:px-0">
+          {genres.map((g) => (
+            <button
+              key={g}
+              type="button"
+              aria-pressed={genre === g}
+              onClick={() => setGenre(g)}
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm transition ${
+                genre === g ? 'bg-primary text-white' : 'bg-white/5 text-white/70 ring-1 ring-white/10 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              {g}
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-pressed={savedOnly}
+            onClick={() => setSavedOnly((v) => !v)}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm transition ${
+              savedOnly ? 'bg-white text-black' : 'bg-white/5 text-white/70 ring-1 ring-white/10 hover:bg-white/10 hover:text-white'
+            }`}
+          >
+            <Heart className={`h-3.5 w-3.5 ${savedOnly ? 'fill-current text-primary' : ''}`} />
+            Watchlist{saved.length ? ` (${saved.length})` : ''}
+          </button>
+        </div>
+      </div>
+
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={`${tab}-${genre}-${savedOnly}-${q}`}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.3 }}
+          className="mt-8"
+        >
+          {shown.length ? (
+            <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:gap-x-6 lg:grid-cols-4 xl:grid-cols-5">
+              {shown.map((m, i) => (
+                <MovieCard key={m.id} movie={m} priority={i < 4} />
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center rounded-2xl border border-dashed border-white/15 px-6 py-16 text-center">
+              <Film className="h-10 w-10 text-white/30" />
+              <p className="mt-4 font-semibold text-white">
+                {filtering ? 'No movies match those filters' : tab === 'now' ? 'Nothing is showing right now' : 'No upcoming releases yet'}
+              </p>
+              <p className="mt-1 text-sm text-white/55">
+                {savedOnly && !saved.length ? 'Tap the heart on any poster to save it here.' : filtering ? 'Try another genre or search.' : 'Check back soon.'}
+              </p>
+              {filtering && (
+                <button type="button" onClick={clear} className="mt-5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black">
+                  Clear filters
+                </button>
+              )}
+            </div>
+          )}
+        </motion.div>
+      </AnimatePresence>
+    </div>
+  );
 };
 
 export default Movies;
