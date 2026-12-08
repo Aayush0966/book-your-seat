@@ -110,6 +110,21 @@ export const fetchMovies = async (status: Status) => {
     }
 };
 
+// Home page catalog in one query: both statuses at once, no per-movie
+// round trips, no bookings payload. Same display rules as fetchMovies
+// (only movies with a show that hasn't ended yet), split by status.
+export const fetchHomeMovies = async () => {
+    const nowTs = Math.floor(Date.now() / 1000);
+    const movies = await showQueries.fetchHomeCatalog();
+    const displayable = (movies ?? []).filter((movie) =>
+        movie?.shows.some((show) => show.endDate > nowTs)
+    );
+    return {
+        active: displayable.filter((movie) => movie.status === 'ACTIVE'),
+        upcoming: displayable.filter((movie) => movie.status === 'UPCOMING'),
+    };
+};
+
 export const bookShow = async (bookingDetails: BookingRequest) => {
     const session = await auth();
     

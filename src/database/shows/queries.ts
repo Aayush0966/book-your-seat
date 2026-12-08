@@ -108,6 +108,34 @@ export const fetchMoviesByStatus = async (status: Status) => {
     return movie ? movie: null
 }
 
+// Home page catalog: both statuses in ONE round trip, with only the show
+// fields the page uses (start/end/screen). No bookings — the home page
+// never reads them, and including them ballooned the old per-movie queries.
+export const fetchHomeCatalog = async (): Promise<MovieWithShows[]> => {
+    const movies = await prisma.movie.findMany({
+        where: {
+            status: {
+                in: ['ACTIVE', 'UPCOMING'],
+            },
+        },
+        include: {
+            shows: {
+                select: {
+                    id: true,
+                    startDate: true,
+                    endDate: true,
+                    screenId: true,
+                    movieId: true,
+                    showTime: true,
+                    createdAt: true,
+                    updatedAt: true,
+                },
+            },
+        },
+    });
+    return movies as unknown as MovieWithShows[];
+};
+
 // Counts movies of a given status that still have at least one show whose
 // window hasn't ended yet (i.e. movies actually displayable to users).
 export const countDisplayableMoviesByStatus = async (
