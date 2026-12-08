@@ -18,39 +18,39 @@ const TicketPage = ({ ticketDetails }: { ticketDetails: TicketDetails }) => {
   // Define status configurations
   const statusConfig = {
     PENDING: {
-      color: 'yellow',
-      bgGradient: 'from-yellow-500 to-orange-500',
-      icon: <AlertTriangle className="w-3 h-3 sm:w-4 sm:h-4 md:w-5 md:h-5 text-yellow-200" />,
+      priceText: 'text-yellow-600',
+      noteBg: 'bg-yellow-50',
+      noteText: 'text-yellow-700',
+      icon: <AlertTriangle className="w-3 h-3 sm:w-4 sm:h-4 md:w-5 md:h-5 text-white" />,
       text: 'Pending',
       description: 'Payment being processed',
-      buttonColor: 'bg-yellow-500 hover:bg-yellow-600',
       note: 'This ticket is pending payment confirmation. Please check your email for updates.'
     },
     VALID: {
-      color: 'blue',
-      bgGradient: 'from-blue-500 to-purple-500',
-      icon: <Check className="w-3 h-3 sm:w-4 sm:h-4 md:w-5 md:h-5 text-blue-200" />,
+      priceText: 'text-blue-600',
+      noteBg: 'bg-blue-50',
+      noteText: 'text-blue-700',
+      icon: <Check className="w-3 h-3 sm:w-4 sm:h-4 md:w-5 md:h-5 text-white" />,
       text: 'Valid',
       description: 'Ready for use',
-      buttonColor: 'bg-blue-500 hover:bg-blue-600',
       note: 'Please arrive 30 minutes before showtime'
     },
     USED: {
-      color: 'green',
-      bgGradient: 'from-green-500 to-teal-500',
-      icon: <CheckCircle className="w-3 h-3 sm:w-4 sm:h-4 md:w-5 md:h-5 text-green-200" />,
+      priceText: 'text-green-600',
+      noteBg: 'bg-green-50',
+      noteText: 'text-green-700',
+      icon: <CheckCircle className="w-3 h-3 sm:w-4 sm:h-4 md:w-5 md:h-5 text-white" />,
       text: 'Used',
       description: 'Ticket has been used',
-      buttonColor: 'bg-green-500 hover:bg-green-600',
       note: 'This ticket has already been used. Keep for your records.'
     },
     CANCELLED: {
-      color: 'red',
-      bgGradient: 'from-red-500 to-pink-500',
-      icon: <X className="w-3 h-3 sm:w-4 sm:h-4 md:w-5 md:h-5 text-red-200" />,
+      priceText: 'text-red-600',
+      noteBg: 'bg-red-50',
+      noteText: 'text-red-700',
+      icon: <X className="w-3 h-3 sm:w-4 sm:h-4 md:w-5 md:h-5 text-white" />,
       text: 'Cancelled',
       description: 'Ticket is cancelled',
-      buttonColor: 'bg-slate-500 hover:bg-slate-600',
       note: 'This ticket has been cancelled. Please contact customer support for assistance.'
     }
   };
@@ -69,14 +69,23 @@ const TicketPage = ({ ticketDetails }: { ticketDetails: TicketDetails }) => {
   };
 
   return (
-    <div className="min-h-screen mt-6 sm:mt-8 md:mt-10 bg-slate-50 dark:bg-slate-900 p-2 sm:p-3 md:p-6 flex flex-col items-center justify-center space-y-2 sm:space-y-3 md:space-y-4">
+    <div className="min-h-screen bg-[#0c0708] text-white">
+      <section className="relative overflow-hidden px-4 pb-16 pt-28 md:px-8 md:pt-32">
+        {/* Decorative elements, like home */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_top,rgba(231,76,60,0.12),transparent_65%)]" />
+        <div className="absolute -right-40 -top-40 h-96 w-96 rounded-full bg-primary/10 blur-3xl"></div>
+        <div className="container relative z-10 mx-auto flex flex-col items-center space-y-2 sm:space-y-3 md:space-y-4">
+          <div className="mb-6 flex items-center justify-center gap-2">
+            <Ticket className="h-5 w-5 text-primary" />
+            <span className="text-sm font-semibold uppercase tracking-wider text-primary">Your ticket</span>
+          </div>
       <div className="w-full max-w-xs sm:max-w-sm md:max-w-lg">
         <div className="relative">
           <div 
             ref={ticketRef} 
-            className={`bg-white dark:bg-slate-800 rounded-lg shadow-lg border border-slate-200 dark:border-slate-700 overflow-hidden p-3 sm:p-4 md:p-6 relative ${getWatermarkStyles()} ${status === 'CANCELLED' ? 'opacity-75' : ''}`}
+            className={`bg-white rounded-lg shadow-lg border border-slate-200 overflow-hidden p-3 sm:p-4 md:p-6 relative ${getWatermarkStyles()} ${status === 'CANCELLED' ? 'opacity-75' : ''}`}
           >
-            <div className={`relative border-b border-slate-200 dark:border-slate-700 p-3 sm:p-4 md:p-6 bg-gradient-to-r ${currentStatus.bgGradient}`}>
+            <div className="relative border-b border-slate-200 p-3 sm:p-4 md:p-6 bg-gradient-to-r from-primary to-dark-primary">
               <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start mb-2 space-y-2 sm:space-y-0">
                 <h1 className="text-base sm:text-lg md:text-2xl font-bold text-white pr-2">{ticketDetails.movieName}</h1>
                 <div className="flex items-center justify-center rounded-full bg-white/20 p-1 self-start">
@@ -97,30 +106,30 @@ const TicketPage = ({ ticketDetails }: { ticketDetails: TicketDetails }) => {
             <div className="p-3 sm:p-4 md:p-6 space-y-3 sm:space-y-4 md:space-y-6">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 md:gap-6">
                 <div>
-                  <div className="flex items-center space-x-2 text-slate-600 dark:text-slate-300 mb-2">
+                  <div className="flex items-center space-x-2 text-slate-600 mb-2">
                     <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3 md:w-4 md:h-4" />
                     <span className="font-medium text-xs sm:text-sm md:text-base">Show Time</span>
                   </div>
-                  <p className="text-slate-700 dark:text-slate-200 text-xs sm:text-sm md:text-base">
+                  <p className="text-slate-700 text-xs sm:text-sm md:text-base">
                     {formatDate(ticketDetails.date)} <br /> {formatTime(ticketDetails.time)}
                   </p>
                 </div>
                 <div>
-                  <div className="flex items-center space-x-2 text-slate-600 dark:text-slate-300 mb-2">
+                  <div className="flex items-center space-x-2 text-slate-600 mb-2">
                     <MapPin className="w-2.5 h-2.5 sm:w-3 sm:h-3 md:w-4 md:h-4" />
                     <span className="font-medium text-xs sm:text-sm md:text-base">Venue</span>
                   </div>
-                  <p className="text-slate-700 dark:text-slate-200 text-xs sm:text-sm md:text-base">Hall {ticketDetails.hallNumber}</p>
+                  <p className="text-slate-700 text-xs sm:text-sm md:text-base">Hall {ticketDetails.hallNumber}</p>
                 </div>
               </div>
               
               <div>
-                <div className="flex items-center space-x-2 text-slate-600 dark:text-slate-300 mb-2">
+                <div className="flex items-center space-x-2 text-slate-600 mb-2">
                   <Sofa className="w-2.5 h-2.5 sm:w-3 sm:h-3 md:w-4 md:h-4" />
                   <span className="font-medium text-xs sm:text-sm md:text-base">Seat Details</span>
                 </div>
-                <div className="inline-block bg-slate-100 dark:bg-slate-700 px-2 sm:px-3 md:px-4 py-2 rounded-md">
-                  <span className="text-slate-700 dark:text-slate-200 text-xs sm:text-sm md:text-base">
+                <div className="inline-block bg-slate-100 px-2 sm:px-3 md:px-4 py-2 rounded-md">
+                  <span className="text-slate-700 text-xs sm:text-sm md:text-base">
                     {ticketDetails.seatCategory} - {ticketDetails.seatNumber}
                   </span>
                 </div>
@@ -134,21 +143,21 @@ const TicketPage = ({ ticketDetails }: { ticketDetails: TicketDetails }) => {
                 </div>
               )}
               
-              <div className={`border-t border-slate-200 dark:border-slate-700 pt-3 sm:pt-4 ${status === 'CANCELLED' ? 'opacity-50' : ''}`}>
+              <div className={`border-t border-slate-200 pt-3 sm:pt-4 ${status === 'CANCELLED' ? 'opacity-50' : ''}`}>
                 <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center space-y-1 sm:space-y-0">
-                  <span className="text-slate-600 dark:text-slate-300 font-medium text-xs sm:text-sm md:text-base">Ticket Price</span>
-                  <span className={`text-base sm:text-lg md:text-xl font-semibold text-${currentStatus.color}-600 dark:text-${currentStatus.color}-400`}>
+                  <span className="text-slate-600 font-medium text-xs sm:text-sm md:text-base">Ticket Price</span>
+                  <span className={`text-base sm:text-lg md:text-xl font-semibold ${currentStatus.priceText}`}>
                     NPR {ticketDetails.price.toLocaleString()}
                   </span>
                 </div>
               </div>
             </div>
             
-            <div className={`bg-${currentStatus.color}-50 dark:bg-${currentStatus.color}-900/20 border-t border-slate-200 dark:border-slate-700 p-2 sm:p-3 md:p-4`}>
-              <p className={`text-xs sm:text-sm text-${currentStatus.color}-600 dark:text-${currentStatus.color}-400 text-center leading-relaxed`}>
+            <div className={`border-t border-slate-200 p-2 sm:p-3 md:p-4 ${currentStatus.noteBg}`}>
+              <p className={`text-xs sm:text-sm text-center leading-relaxed ${currentStatus.noteText}`}>
                 {currentStatus.note}
               </p>
-              <p className="mt-1 font-mono text-xs text-slate-500 dark:text-slate-500 text-center">
+              <p className="mt-1 font-mono text-xs text-slate-500 text-center">
                 Booking ID: {ticketDetails.bookingId}
               </p>
             </div>
@@ -158,13 +167,15 @@ const TicketPage = ({ ticketDetails }: { ticketDetails: TicketDetails }) => {
       
       <Button
         onClick={() => handleDownload()}
-        className={`${currentStatus.buttonColor} text-white px-3 sm:px-4 py-2 rounded-md flex items-center space-x-1.5 sm:space-x-2 text-xs sm:text-sm md:text-base active:scale-95 transition-transform touch-manipulation ${status === 'CANCELLED' ? 'opacity-50 cursor-not-allowed' : ''}`}
+        className={`bg-primary text-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-full flex items-center space-x-1.5 sm:space-x-2 text-xs sm:text-sm md:text-base font-semibold shadow-lg shadow-primary/30 active:scale-95 transition hover:bg-dark-primary touch-manipulation ${status === 'CANCELLED' ? 'opacity-50 cursor-not-allowed' : ''}`}
         disabled={status === 'CANCELLED'}
       >
         <Download className="w-2.5 h-2.5 sm:w-3 sm:h-3 md:w-4 md:h-4" />
         <span className="hidden sm:inline">Download Ticket</span>
         <span className="sm:hidden">Download</span>
       </Button>
+        </div>
+      </section>
     </div>
   );
 };
