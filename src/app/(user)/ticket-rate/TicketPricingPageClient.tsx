@@ -79,105 +79,108 @@ const TicketPricingPageClient = () => {
   const [selectedScreen, setSelectedScreen] = useState(pricing[0]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-100 via-gray-100 to-gray-200 text-gray-800 py-16 px-4 mt-16 relative">
-      {/* Decorative elements with white gradients */}
-      <div className="absolute top-0 left-1/4 w-64 h-64 bg-white/5 rounded-full blur-3xl"></div>
-      <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-white/10 rounded-full blur-3xl"></div>
-      
-      <div className="max-w-7xl mx-auto relative z-10">
-        <div className="text-center mb-16">
-          <div className="flex items-center gap-2 mb-2 justify-center">
-            <Star className="text-red-500 w-8 h-8" />
-            <h2 className="text-lg font-semibold uppercase tracking-wider text-red-500">Select Your Experience</h2>
+    <div className="min-h-screen bg-[#0c0708] text-white">
+      <section className="relative overflow-hidden px-4 pb-16 pt-28 md:px-8 md:pt-32">
+        {/* Decorative elements, like home */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_top,rgba(231,76,60,0.12),transparent_65%)]" />
+        <div className="absolute -right-40 -top-40 h-96 w-96 rounded-full bg-primary/10 blur-3xl"></div>
+
+        <div className="container relative z-10 mx-auto max-w-7xl">
+          <div className="mb-16 text-center">
+            <div className="mb-2 flex items-center justify-center gap-2">
+              <Star className="h-5 w-5 text-primary" />
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-primary">Select Your Experience</h2>
+            </div>
+            <h1 className="mb-6 text-4xl font-black tracking-tight md:text-5xl">
+              Cinema Experience
+            </h1>
+            <p className="text-xl font-light text-white/60">
+              Select your preferred viewing experience
+            </p>
           </div>
-          <h1 className="text-5xl font-bold mb-6 bg-clip-text text-transparent bg-gradient-to-r from-[#ff0000] to-primary">
-            Cinema Experience
-          </h1>
-          <p className="text-gray-700 text-xl font-light">
-            Select your preferred viewing experience
-          </p>
-        </div>
 
-        {/* Screen Type Selection */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-16">
-          {pricing.map((screen) => {
-            const Icon = screen.icon;
-            return (
-              <button
-                key={screen.screenId}
-                onClick={() => setSelectedScreen(screen)}
-                className={`p-8 rounded-lg transition-all duration-300 ${
-                  selectedScreen.screenId === screen.screenId
-                    ? 'bg-gradient-to-br from-red-800 to-red-900 text-white shadow-xl'
-                    : 'bg-gray-200 backdrop-blur-sm text-gray-800 hover:shadow-lg hover:bg-gray-300'
-                }`}
+          {/* Screen Type Selection */}
+          <div className="mb-16 grid grid-cols-1 gap-8 md:grid-cols-3">
+            {pricing.map((screen) => {
+              const Icon = screen.icon;
+              const selected = selectedScreen.screenId === screen.screenId;
+              return (
+                <button
+                  key={screen.screenId}
+                  onClick={() => setSelectedScreen(screen)}
+                  className={`rounded-2xl p-8 text-left transition-all duration-300 ring-1 ${
+                    selected
+                      ? 'bg-gradient-to-br from-primary to-dark-primary text-white shadow-lg shadow-primary/30 ring-primary/40'
+                      : 'bg-white/5 text-white/80 ring-white/10 hover:bg-white/10'
+                  }`}
+                >
+                  <Icon className={`mb-4 h-6 w-6 ${selected ? 'text-white' : 'text-primary'}`} />
+                  <h3 className="mb-3 text-xl font-semibold">{getScreenTypeDisplayName(screen.type)}</h3>
+                  <p className="mb-6 text-sm opacity-80">{screen.description}</p>
+                  <ul className="space-y-3 text-sm">
+                    {screen.features.map((feature, idx) => (
+                      <li key={idx} className="flex items-center gap-3">
+                        <div className={`h-1 w-1 rounded-full ${selected ? 'bg-white' : 'bg-primary'}`} />
+                        {feature}
+                      </li>
+                    ))}
+                  </ul>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Pricing Cards */}
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
+            {Object.entries(seatTiers).map(([tier, details]) => (
+              <div
+                key={tier}
+                className="overflow-hidden rounded-2xl bg-white/5 shadow-lg ring-1 ring-white/10"
               >
-                <Icon className={`w-6 h-6 mb-4 ${selectedScreen.screenId === screen.screenId ? 'text-white' : 'text-red-500'}`} />
-                <h3 className="text-xl font-light mb-3">{getScreenTypeDisplayName(screen.type)}</h3>
-                <p className="text-sm opacity-80 mb-6">{screen.description}</p>
-                <ul className="space-y-3 text-sm">
-                  {screen.features.map((feature, idx) => (
-                    <li key={idx} className="flex items-center gap-3">
-                      <div className="w-1 h-1 rounded-full bg-red-500" />
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Pricing Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {Object.entries(seatTiers).map(([tier, details]) => (
-            <div
-              key={tier}
-              className="bg-gray-200 backdrop-blur-sm rounded-lg overflow-hidden shadow-lg border border-gray-300"
-            >
-              <div className="p-6 border-b border-gray-300">
-                <h3 className="text-xl font-light text-center text-gray-800">
-                  {details.title}
-                </h3>
-                <div className="text-center mt-4">
-                  <div className="text-3xl font-light bg-clip-text text-transparent bg-gradient-to-r from-red-500 to-red-700">
-                    NPR {selectedScreen.prices[tier as keyof typeof selectedScreen.prices]}
+                <div className="border-b border-white/10 p-6">
+                  <h3 className="text-center text-xl font-semibold text-white">
+                    {details.title}
+                  </h3>
+                  <div className="mt-4 text-center">
+                    <div className="text-3xl font-semibold text-primary">
+                      NPR {selectedScreen.prices[tier as keyof typeof selectedScreen.prices]}
+                    </div>
                   </div>
                 </div>
+                <div className="p-6">
+                  <ul className="space-y-3 text-white/70">
+                    {details.features.map((feature, index) => (
+                      <li key={index} className="flex items-center gap-3">
+                        <div className="h-1 w-1 rounded-full bg-primary" />
+                        {feature}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-4 text-sm italic text-white/40">
+                    *Prices may vary based on show timing
+                  </p>
+                </div>
               </div>
-              <div className="p-6">
-                <ul className="space-y-3 text-gray-700">
-                  {details.features.map((feature, index) => (
-                    <li key={index} className="flex items-center gap-3">
-                      <div className="w-1 h-1 rounded-full bg-red-500" />
-                      {feature}
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-4 text-sm text-gray-600 italic">
-                  *Prices may vary based on show timing
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
 
-        {/* Additional Info */}
-        <div className="mt-16 bg-gray-200 backdrop-blur-sm rounded-lg p-8 border border-gray-300">
-          <div className="flex items-center gap-3 mb-6">
-            <Info className="w-5 h-5 text-red-500" />
-            <h4 className="text-lg font-light text-gray-800">Additional Information</h4>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-gray-700">
-            <p>All prices include applicable taxes</p>
-            <p>Morning shows: 20% discount</p>
-            <p>Student discount: 15% with valid ID</p>
-            <p>Senior citizen discount: 25%</p>
+          {/* Additional Info */}
+          <div className="mt-16 rounded-2xl bg-white/5 p-8 ring-1 ring-white/10">
+            <div className="mb-6 flex items-center gap-3">
+              <Info className="h-5 w-5 text-primary" />
+              <h4 className="text-lg font-semibold text-white">Additional Information</h4>
+            </div>
+            <div className="grid grid-cols-1 gap-6 text-white/70 md:grid-cols-2">
+              <p>All prices include applicable taxes</p>
+              <p>Morning shows: 20% discount</p>
+              <p>Student discount: 15% with valid ID</p>
+              <p>Senior citizen discount: 25%</p>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 };
 
-export default TicketPricingPageClient; 
+export default TicketPricingPageClient;

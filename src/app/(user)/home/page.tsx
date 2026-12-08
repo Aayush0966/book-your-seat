@@ -1,17 +1,19 @@
 import Hero from "@/components/Hero";
 import Movies from "@/components/Movies";
 import { ShowProvider } from "@/context/showContext";
-import { fetchMovies } from "@/services/showServices";
+import { fetchHomeMovies } from "@/services/showServices";
 import DemoBanner from "@/components/DemoBanner";
 import HowItWorks from "@/components/HowItWorks";
-import { auth } from "@/auth";
 import Testimonials from "@/components/Testimonials";
 import { Star } from "lucide-react";
 import { Metadata } from "next";
+import { after } from "next/server";
 
-// Force dynamic rendering to prevent build-time database queries
-export const dynamic = 'force-dynamic';
-export const revalidate = 0;
+// The catalog changes rarely (admin adds movies, TMDB tops it up, show
+// windows lapse), so serve the rendered page from cache and revalidate in
+// the background. This is what makes home load like the static pages
+// instead of re-running dozens of database queries on every visit.
+export const revalidate = 60;
 
 // Keep the homepage focused on a small, evergreen set of movies.
 const MAX_ACTIVE_DISPLAY = 8;
@@ -60,24 +62,28 @@ export const metadata: Metadata = {
 };
 
 export default async function Home() {
-  let activeShows: Awaited<ReturnType<typeof fetchMovies>> = [];
-  let upcomingShows: Awaited<ReturnType<typeof fetchMovies>> = [];
-  let signedIn = false;
+  // Keep the catalog topped up from TMDB without blocking the render:
+  // the freshness check runs after the response is sent.
+  after(async () => {
+    try {
+      const { ensureCatalogFresh } = await import("@/services/tmdbService");
+      await ensureCatalogFresh();
+    } catch (error) {
+      console.error("Catalog freshness check failed:", error);
+    }
+  });
+
+  let activeShows: Awaited<ReturnType<typeof fetchHomeMovies>>["active"] = [];
+  let upcomingShows: Awaited<ReturnType<typeof fetchHomeMovies>>["upcoming"] = [];
 
   try {
-    activeShows = (await fetchMovies('ACTIVE')) || [];
-    upcomingShows = (await fetchMovies('UPCOMING')) || [];
+    const catalog = await fetchHomeMovies();
     // Keep the homepage focused on a small, evergreen set of movies.
-    activeShows = activeShows.slice(0, MAX_ACTIVE_DISPLAY);
-    upcomingShows = upcomingShows.slice(0, MAX_UPCOMING_DISPLAY);
+    activeShows = (catalog.active || []).slice(0, MAX_ACTIVE_DISPLAY);
+    upcomingShows = (catalog.upcoming || []).slice(0, MAX_UPCOMING_DISPLAY);
   } catch (error) {
     console.error('Error fetching movies:', error);
     // Continue with empty arrays - the UI will handle the empty state
-  }
-  try {
-    signedIn = Boolean((await auth())?.user);
-  } catch {
-    signedIn = false;
   }
 
   // A few live numbers for the "how it works" strip.
@@ -92,11 +98,9 @@ export default async function Home() {
       <div className="min-h-screen bg-[#0c0708] text-white">
         <Hero activeShows={active} />
 
-        {!signedIn && (
-          <section className="relative z-10 -mt-2 pb-4 md:-mt-6">
-            <DemoBanner />
-          </section>
-        )}
+        <section className="relative z-10 -mt-2 pb-4 md:-mt-6">
+          <DemoBanner />
+        </section>
 
         <section className="relative py-14 md:py-20">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_top,rgba(231,76,60,0.12),transparent_65%)]" />

@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react';
+import { useSession } from 'next-auth/react';
 import { Loader2, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { verifyUser } from '@/app/auth/actions';
@@ -9,7 +10,12 @@ const DEMO = { email: 'test@gmail.com', password: 'test123' };
 
 /** Shown to signed-out visitors: one click into a working demo account. */
 export default function DemoBanner() {
+  const { data: session, status } = useSession();
   const [loading, setLoading] = useState(false);
+
+  // The home page is cached, so the signed-in check lives here instead of
+  // on the server. Hide while the session is unknown to avoid a flash.
+  if (status === 'loading' || session?.user) return null;
 
   const start = async () => {
     setLoading(true);
