@@ -18,8 +18,7 @@ const transporter = nodemailer.createTransport({
     },
 });
 
-// All outgoing mail is redirected to this single inbox. The recipient passed in
-// by callers is ignored on purpose so we never email real users.
+// Admin verification and existing welcome notifications use the configured operator inbox.
 const getRecipient = (): string => {
     const recipient = process.env.MY_EMAIL;
     if (!recipient) {
@@ -69,7 +68,7 @@ export const sendWelcomeEmail = async (welcomeMailOptions: MailOptions) => {
 
 export const sendForgetPasswordCode = async (codeMailOptions: MailOptions) => {
     try {
-        const info = await transporter.sendMail({ ...codeMailOptions, to: getRecipient() });
+        const info = await transporter.sendMail(codeMailOptions);
         console.log('Email sent:', info.response);
         return info;
     } catch (error) {

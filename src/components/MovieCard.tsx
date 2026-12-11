@@ -1,8 +1,7 @@
 'use client'
 import Image from 'next/image';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
-import { Heart, Ticket, CalendarDays } from 'lucide-react';
+import { Heart, ArrowUpRight, CalendarDays } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Movie } from '@/types/movie';
 import { daysUntil, formatReleaseDate, formatRuntime, genreList } from '@/lib/movieFormat';
@@ -23,63 +22,53 @@ const MovieCard = ({ movie, priority = false }: MovieCardProps) => {
   const genres = genreList(movie.genres).slice(0, 2);
   const saved = has(id);
 
-  const onSave = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const onSave = () => {
     const added = toggle(id);
     toast.success(added ? `${movie.title} added to your watchlist` : `${movie.title} removed from your watchlist`);
   };
 
   return (
-    <motion.article whileHover={{ y: -6 }} transition={{ type: 'spring', stiffness: 300, damping: 22 }} className="group">
-      <Link href={`/show/${id}`} className="block focus:outline-none" aria-label={`${movie.title}: ${upcoming ? 'details' : 'showtimes and tickets'}`}>
-        <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-white/5 ring-1 ring-white/10 transition duration-300 group-hover:ring-primary/60 group-hover:shadow-[0_18px_50px_-12px_rgba(231,76,60,0.45)] group-focus-visible:ring-2 group-focus-visible:ring-primary">
+    <article className="group relative">
+      <Link href={`/show/${id}`} className="block rounded-lg" aria-label={`${movie.title}: ${upcoming ? 'details' : 'showtimes and tickets'}`}>
+        <div className="relative aspect-[3/4] overflow-hidden rounded-lg border border-line bg-panel">
           <Image
             src={movie.posterUrl}
-            alt={`${movie.title} poster`}
+            alt=""
             fill
-            priority={priority}
+            preload={priority}
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            className="object-cover transition duration-500 group-hover:scale-105"
+            className="object-cover object-top transition duration-500 group-hover:scale-[1.035]"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent opacity-70 transition group-hover:opacity-100" />
-
-          <span className="absolute left-2.5 top-2.5 rounded bg-black/60 px-1.5 py-0.5 text-[11px] font-bold text-white backdrop-blur">
+          <span className="absolute left-2.5 top-2.5 rounded bg-black/75 px-2 py-1 text-xs font-semibold text-white">
             {movie.ageRating}
           </span>
-          <button
-            type="button"
-            onClick={onSave}
-            aria-pressed={saved}
-            aria-label={saved ? `Remove ${movie.title} from watchlist` : `Add ${movie.title} to watchlist`}
-            className={`absolute right-2.5 top-2.5 grid h-9 w-9 place-items-center rounded-full backdrop-blur transition ${
-              saved ? 'bg-primary text-white' : 'bg-black/50 text-white/90 hover:bg-black/70'
-            }`}
-          >
-            <Heart className={`h-4 w-4 ${saved ? 'fill-current' : ''}`} />
-          </button>
-
           {upcoming && (
-            <span className="absolute bottom-3 left-2.5 inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs font-bold text-black">
-              <CalendarDays className="h-3.5 w-3.5" />
+            <span className="absolute bottom-3 left-2.5 inline-flex items-center gap-1.5 rounded bg-black/75 px-2.5 py-1 text-xs font-medium text-white">
+              <CalendarDays size={14} />
               {days === 0 ? 'Out today' : days === 1 ? 'Tomorrow' : `In ${days} days`}
             </span>
           )}
-          {!upcoming && (
-            <span className="absolute inset-x-2.5 bottom-3 hidden translate-y-2 items-center justify-center gap-2 rounded-full bg-primary py-2 text-sm font-semibold text-white opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100 md:flex">
-              <Ticket className="h-4 w-4" />
-              Book tickets
-            </span>
-          )}
         </div>
-        <div className="mt-3 px-0.5">
-          <h3 className="line-clamp-1 font-semibold text-white">{movie.title}</h3>
-          <p className="mt-0.5 line-clamp-1 text-sm text-white/55">
-            {upcoming ? `Opens ${formatReleaseDate(movie.releaseDate)}` : [formatRuntime(movie.duration), ...genres].filter(Boolean).join(' · ')}
-          </p>
+        <div className="mt-3 flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="truncate font-semibold text-ink">{movie.title}</h3>
+            <p className="mt-0.5 truncate text-sm text-muted">
+              {upcoming ? `Opens ${formatReleaseDate(movie.releaseDate)}` : [formatRuntime(movie.duration), ...genres].filter(Boolean).join(' · ')}
+            </p>
+          </div>
+          <ArrowUpRight size={17} className="mt-1 shrink-0 text-muted transition-colors group-hover:text-primary" />
         </div>
       </Link>
-    </motion.article>
+      <button
+        type="button"
+        onClick={onSave}
+        aria-pressed={saved}
+        aria-label={saved ? `Remove ${movie.title} from watchlist` : `Add ${movie.title} to watchlist`}
+        className={`absolute right-2.5 top-2.5 grid size-9 place-items-center rounded-md transition-colors ${saved ? 'bg-primary text-black' : 'bg-black/75 text-white hover:bg-black'}`}
+      >
+        <Heart size={17} className={saved ? 'fill-current' : ''} />
+      </button>
+    </article>
   );
 };
 

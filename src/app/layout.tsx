@@ -2,16 +2,8 @@ import type { Metadata } from 'next';
 import '@/app/globals.css';
 import { SessionProvider } from 'next-auth/react';
 import { Toaster } from 'react-hot-toast';
-import { Roboto } from 'next/font/google';
 import { Analytics } from "@vercel/analytics/react"
-import AdvancedPreloader from '@/components/AdvancedPreloader';
 import ServiceWorkerRegistration from '@/components/ServiceWorkerRegistration';
-
-const roboto = Roboto({
-  variable: '--font-roboto',
-  weight: ['400', '500', '700'],
-  subsets: ['latin']
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'),
@@ -28,15 +20,14 @@ export default function RootLayout({
     <html lang="en">
       <link rel="icon" href="/favicon.ico" sizes="any" />
       <link rel="manifest" href="/manifest.json" />
-      <meta name="theme-color" content="#ff0000" />
+      <meta name="theme-color" content="#11100e" />
       <body
-        className={`antialiased ${roboto.variable}`}
+        className="antialiased"
         suppressHydrationWarning
       >
         <SessionProvider>
-        <Toaster position="top-right" />
+        <Toaster position="top-right" toastOptions={{ style: { background: "#25201c", color: "#f6f1eb" } }} />
         <Analytics />
-        <AdvancedPreloader />
         <ServiceWorkerRegistration />
         {children}
         </SessionProvider>

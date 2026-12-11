@@ -317,6 +317,7 @@ let inFlightSync: Promise<unknown> | null = null;
  * once filled, subsequent requests skip out fast until the next window.
  */
 export const ensureCatalogFresh = async (): Promise<void> => {
+    if (!getApiKey()) return;
     // A sync is already running - don't pile on, let the caller proceed.
     if (inFlightSync) return;
 

@@ -188,6 +188,7 @@ enum TicketStatus {
 }
 
 enum PaymentMethod {
+  DEMO
   ESEWA
   KHALTI
 }

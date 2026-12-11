@@ -1,145 +1,33 @@
-'use client'
-import React, { FC, useState, useEffect } from 'react';
-import {
-  User,
-  Mail,
-  Phone,
-  Edit,
-  Ticket,
-  Heart,
-  Settings,
-  Camera,
-  Calendar,
-  MapPin,
-  Star,
-  Clock
-} from 'lucide-react';
-import ProfileTab from './ProfileTab';
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { ArrowUpRight, Film, UserRound } from 'lucide-react';
+import { isDemoAccount } from '@/lib/demo';
+import type { userDetails as UserDetails } from '@/types/user';
 import BookingsTab from './BookingsTab';
-import PreferencesTab from './PreferencesTab';
-import { userDetails } from '@/types/user';
 
-interface ProfilePageProps {
-  userDetails: userDetails;
-}
-
-const ProfilePage: FC<ProfilePageProps> = ({ userDetails }) => {
-  const [activeTab, setActiveTab] = useState('profile');
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const getTicketsCount = () => {
-    return userDetails.bookings.reduce((acc, curr) => acc + curr.seatsCount, 0);
-  };
-
-  // Get membership level based on number of bookings
-  const getMembershipTier = () => {
-    const bookingsCount = userDetails.bookings.length;
-    if (bookingsCount > 20) return "Platinum";
-    if (bookingsCount > 10) return "Gold";
-    if (bookingsCount > 5) return "Silver";
-    return "Bronze";
-  };
-
-  if (!mounted) return null;
-
+export default function ProfilePage({ userDetails }: { userDetails: UserDetails }) {
+  const [tab, setTab] = useState<'bookings' | 'profile'>('bookings');
+  const demo = isDemoAccount(userDetails.email);
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 pt-16">
-      {/* Hero Section with Red Theme */}
-      <div className="bg-gradient-to-r from-red-600 to-red-800 py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row items-center gap-8">
-            <div className="relative group">
-              <div className="w-40 h-40 rounded-full overflow-hidden border-4 border-white shadow-lg">
-                <img
-                  src={'https://img.icons8.com/officel/80/guest-male.png'}
-                  alt={userDetails.fullName}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="absolute bottom-0 right-0 bg-white p-2 rounded-full shadow cursor-pointer hover:bg-gray-100 transition">
-                <Camera className="w-5 h-5 text-red-600" />
-              </div>
-            </div>
-            
-            <div className="flex-1 text-center md:text-left">
-              <h1 className="text-4xl font-bold text-white mb-2">
-                {userDetails.fullName}
-              </h1>
-              <div className="flex flex-col md:flex-row items-center gap-6 text-white/80">
-                <span className="flex items-center gap-2">
-                  <Mail className="w-4 h-4" />
-                  {userDetails.email}
-                </span>
-                <span className="flex items-center gap-2">
-                  <Phone className="w-4 h-4" />
-                  {userDetails.contactNumber}
-                </span>
-                <span className="flex items-center gap-2">
-                  <Calendar className="w-4 h-4" />
-                  Member since {new Date(userDetails?.createdAt!).toDateString()}
-                </span>
-              </div>
-              
-              <div className="mt-6 flex flex-wrap gap-4">
-                <div className="bg-white/10 backdrop-blur-sm px-4 py-2 rounded-lg flex items-center gap-2">
-                  <Star className="w-5 h-5 text-yellow-300" />
-                  <span className="text-white font-medium">{getMembershipTier()} Member</span>
-                </div>
-                <div className="bg-white/10 backdrop-blur-sm px-4 py-2 rounded-lg flex items-center gap-2">
-                  <Ticket className="w-5 h-5 text-white" />
-                  <span className="text-white font-medium">{getTicketsCount()} Tickets Purchased</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+    <main className="cinema-wrap min-h-[65vh] py-10 sm:py-14">
+      <h1 className="display-type text-6xl leading-none">My account</h1>
+      <p className="mt-3 text-muted">{demo ? 'Demo visitor' : userDetails.fullName}</p>
+      <div className="my-6 flex gap-2" aria-label="Account sections">
+        <button type="button" className="cinema-option" aria-pressed={tab === 'bookings'} onClick={() => setTab('bookings')}>My bookings</button>
+        <button type="button" className="cinema-option" aria-pressed={tab === 'profile'} onClick={() => setTab('profile')}>Profile</button>
       </div>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8">
-        {/* Navigation Tabs */}
-        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg mb-8">
-          <div className="flex overflow-x-auto hide-scrollbar">
-            {[
-              { id: 'profile', icon: User, label: 'Profile' },
-              { id: 'bookings', icon: Ticket, label: 'Bookings' },
-              { id: 'preferences', icon: Heart, label: 'Preferences' }
-            ].map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-6 py-4 font-medium transition-all border-b-2 ${
-                  activeTab === tab.id
-                    ? 'border-red-600 text-red-600'
-                    : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-red-500 hover:border-red-500'
-                }`}
-              >
-                <tab.icon className="w-5 h-5" />
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Main Content */}
-        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 mb-8">
-          {activeTab === 'profile' && (
-            <ProfileTab 
-              memberSince={userDetails.createdAt!} 
-              ticketsCount={() => getTicketsCount()} 
-            />
-          )}
-          {activeTab === 'bookings' && <BookingsTab bookings={userDetails.bookings} />}
-          {activeTab === 'preferences' && <PreferencesTab />}
-        </div>
-        
-
-      </div>
-    </div>
+      {tab === 'bookings' ? <BookingsTab bookings={userDetails.bookings} /> : (
+        <section className="cinema-panel max-w-xl p-5 sm:p-7">
+          <h2 className="display-type flex items-center gap-2 text-3xl"><UserRound size={21} className="text-primary" /> Profile details</h2>
+          <dl className="my-5 grid grid-cols-[80px_1fr] gap-4 border-y border-line py-5 text-sm">
+            <dt className="text-muted">Name</dt><dd>{userDetails.fullName}</dd>
+            {!demo && <><dt className="text-muted">Email</dt><dd className="break-all">{userDetails.email}</dd><dt className="text-muted">Phone</dt><dd>{userDetails.contactNumber || '—'}</dd></>}
+          </dl>
+          <Link href="/home#movies" className="inline-flex items-center gap-2 text-sm font-bold text-primary"><Film size={16} /> Browse movies <ArrowUpRight size={16} /></Link>
+        </section>
+      )}
+    </main>
   );
-};
-
-export default ProfilePage;
+}

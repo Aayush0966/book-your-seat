@@ -187,7 +187,7 @@ async function main() {
 
   const pricing = pricingFor(screens) as unknown as Prisma.InputJsonValue;
   const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  today.setUTCHours(0, 0, 0, 0);
   const todaySec = Math.floor(today.getTime() / 1000);
 
   for (const m of MOVIES) {
@@ -211,11 +211,10 @@ async function main() {
       ? await prisma.movie.update({ where: { id: existing.id }, data })
       : await prisma.movie.create({ data });
 
-    await prisma.show.deleteMany({ where: { movieId: movie.id, bookings: { none: {} } } });
     const shows = screens.flatMap((screen) =>
       DAILY_SHOWS.map(([h, min]) => {
         const t = new Date(startSec * 1000);
-        t.setHours(h, min, 0, 0);
+        t.setUTCHours(h, min, 0, 0);
         return {
           movieId: movie.id,
           screenId: screen.id,
@@ -226,7 +225,21 @@ async function main() {
         };
       }),
     );
-    await prisma.show.createMany({ data: shows });
+    await prisma.$transaction(async (tx) => {
+      await tx.show.deleteMany({ where: { movieId: movie.id, endDate: { lt: todaySec }, bookings: { none: {} } } });
+      const existing = await tx.show.findMany({ where: { movieId: movie.id, endDate: { gte: todaySec } } });
+      for (const show of shows) {
+        const scheduled = existing.find((item) =>
+          item.screenId === show.screenId && item.showTime % DAY === show.showTime % DAY &&
+          item.startDate <= show.endDate && item.endDate >= show.startDate,
+        );
+        if (scheduled) {
+          await tx.show.update({ where: { id: scheduled.id }, data: { endDate: Math.max(scheduled.endDate, show.endDate), pricing } });
+        } else {
+          await tx.show.create({ data: show });
+        }
+      }
+    });
     console.log(`🎬 ${m.title} (${m.status}) with ${shows.length} daily showtimes`);
   }
 

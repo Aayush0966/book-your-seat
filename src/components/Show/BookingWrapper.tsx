@@ -1,50 +1,50 @@
-'use client'
-import React from 'react';
+'use client';
 
-import { MovieWithShows } from '@/types/movie';
+import Image from 'next/image';
+import { useEffect } from 'react';
+import type { MovieWithShows } from '@/types/movie';
 import BookingHall from '../Booking/BookingHall';
 import Payment from '../Booking/Payment';
 import DateSelection from '../Booking/DateSelection';
-import { useBooking } from '@/context/bookingContext';
-import { motion } from 'framer-motion';
+import { BookingProvider, useBooking } from '@/context/bookingContext';
+import { runsOnDay, showTimeOnDay, startOfShowDay } from '@/lib/showSchedule';
+import { screenPrices } from '@/lib/seating';
 
-interface BookingWrapperProps {
-  movie: MovieWithShows;
-}
+function BookingFlow({ movie, initialShowId, initialDay }: { movie: MovieWithShows; initialShowId?: number; initialDay?: number }) {
+  const { step, setStep, setSelectedDate, setSelectedShow } = useBooking();
 
-const BookingWrapper: React.FC<BookingWrapperProps> = ({ movie }) => {
-  const { step } = useBooking();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [step]);
 
-  const renderStep = () => {
-    switch (step) {
-      case 'DateBook':
-        return <DateSelection movie={movie} />;
-      case 'SeatBook':
-        return <BookingHall movie={movie} />;
-      case 'Payment':
-        return <Payment movie={movie} />;
-      default:
-        return null;
-    }
-  };
+  useEffect(() => {
+    if (!initialShowId || initialDay === undefined || initialDay !== startOfShowDay(initialDay) || movie.status !== 'ACTIVE') return;
+    const show = movie.shows.find((item) => item.id === initialShowId);
+    if (!show?.screen || !screenPrices(show.pricing, show.screenId) || !runsOnDay(show, initialDay)) return;
+    const showTime = showTimeOnDay(show.showTime, initialDay);
+    if (showTime <= Date.now() / 1000) return;
+    setSelectedDate(new Date(initialDay * 1000));
+    setSelectedShow({ ...show, showTime });
+    setStep('SeatBook');
+  }, [initialDay, initialShowId, movie, setSelectedDate, setSelectedShow, setStep]);
 
   return (
-    <motion.div 
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.5 }}
-      className="min-h-screen bg-[#0c0708] pt-20 sm:pt-24 md:pt-28 pb-10 px-3 sm:px-4 md:px-6 lg:px-8"
-      style={{
-        backgroundImage: `linear-gradient(rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.7)), url(${movie.backdropUrl})`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundAttachment: 'fixed',
-        backdropFilter: 'blur(10px)',
-      }}
-    >
-      {renderStep()}
-    </motion.div>
+    <main className="relative isolate min-h-[70vh] overflow-hidden bg-canvas">
+      {step === 'DateBook' && movie.backdropUrl && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[470px] opacity-30">
+          <Image src={movie.backdropUrl} alt="" fill sizes="100vw" className="object-cover object-center" />
+          <div className="absolute inset-0 bg-gradient-to-t from-canvas via-canvas/75 to-canvas/35" />
+        </div>
+      )}
+      <div key={step} className="cinema-enter">
+        {step === 'DateBook' && <DateSelection movie={movie} />}
+        {step === 'SeatBook' && <BookingHall movie={movie} />}
+        {step === 'Payment' && <Payment movie={movie} />}
+      </div>
+    </main>
   );
-};
+}
 
-export default BookingWrapper;
+export default function BookingWrapper(props: { movie: MovieWithShows; initialShowId?: number; initialDay?: number }) {
+  return <BookingProvider key={props.movie.id}><BookingFlow {...props} /></BookingProvider>;
+}

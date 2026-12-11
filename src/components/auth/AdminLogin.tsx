@@ -1,7 +1,6 @@
 'use client'
 import { authenticateOTP, checkUser } from '@/app/(admin)/admin/actions';
 import { InputOTP, InputOTPGroup, InputOTPSeparator, InputOTPSlot } from "@/components/ui/input-otp";
-import { UserType } from '@/types/user';
 import { Mail } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import React from 'react';
@@ -12,7 +11,7 @@ import AuthInput from './AuthInput';
 
 export function AdminLogin() {
   const [loading, setLoading] = React.useState<boolean>(false);
-  const [adminDetails, setAdminDetails] = React.useState<UserType>();
+  const [adminDetails, setAdminDetails] = React.useState<{ email: string }>();
   const [isEmail, setIsEmail] = React.useState<boolean>(true)
   const [OTP, setOTP] = React.useState<string>();
   const router = useRouter()
@@ -59,7 +58,7 @@ export function AdminLogin() {
      }
      else {
       toast.success("Authentication Successful")
-      router.push('/admin')
+      router.refresh()
      }
   }
 
@@ -68,9 +67,9 @@ export function AdminLogin() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 to-black flex items-center justify-center p-4">
+    <div className="min-h-screen bg-canvas flex items-center justify-center p-4">
       <div className="w-full max-w-md">
-        <div className="bg-black/40 backdrop-blur-lg rounded-2xl p-8 shadow-xl border border-gray-800">
+        <div className="cinema-panel p-8">
           <AuthHeader 
             title={adminDetails ? 'Security Verification' : 'Admin Dashboard'} 
             subtitle={adminDetails 
@@ -121,8 +120,8 @@ export function AdminLogin() {
             <p className="text-sm text-gray-400">
               Need assistance?{' '}
               <a 
-                href="mailto:support@moviemaster.com" 
-                className="text-red-500 hover:text-red-400 transition-colors"
+                href="/contact"
+                className="text-primary hover:text-ink transition-colors"
               >
                 Contact Support
               </a>

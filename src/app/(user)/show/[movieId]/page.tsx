@@ -1,3 +1,5 @@
+import { isDemoAccount } from '@/lib/demo';
+import { auth } from "@/auth";
 import BookingWrapper from "@/components/Show/BookingWrapper"
 import { fetchShowsByMovieId } from "@/services/showServices";
 import NoMovieFound from "@/components/NoMovieFound";
@@ -58,20 +60,22 @@ export async function generateMetadata({ params }: { params: Promise<{ movieId: 
   };
 }
 
-const page = async ({params}: {params: Promise<{movieId: number}>}) => {
+const page = async ({ params, searchParams }: {
+    params: Promise<{ movieId: string }>;
+    searchParams: Promise<{ day?: string; show?: string }>;
+}) => {
     const movieId = (await params).movieId;
     
-    let movie = null;
-    try {
-        movie = await fetchShowsByMovieId(Number(movieId));
-    } catch (error) {
-        console.error('Error fetching movie:', error);
-    }
-    
-    if (!movie) return <NoMovieFound />
+    const [session, { day, show }] = await Promise.all([auth(), searchParams]);
+    const movie = await fetchShowsByMovieId(Number(movieId), isDemoAccount(session?.user?.email) ? Number(session?.user?.id) : undefined);
+    if (!movie) return <NoMovieFound />;
     return (
-        <BookingWrapper movie={movie} />
-    )
+        <BookingWrapper
+            movie={movie}
+            initialDay={session ? Number(day) : undefined}
+            initialShowId={session ? Number(show) : undefined}
+        />
+    );
 }
 
 export default page

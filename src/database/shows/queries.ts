@@ -1,6 +1,7 @@
 import { MovieWithShows, MovieDetails, Pricing, Showtime, Status, Price, Booking, Ticket, TicketStatus, SeatWithPrice, Coupon } from "@/types/movie";
 import prisma from "@/lib/prisma"; 
 import { Prisma, BookingStatus } from "@prisma/client"; // Import the BookingStatus enum
+import { bookingShowDay, DAY_SECONDS, showTimeOnDay, startOfShowDay } from "@/lib/showSchedule";
 import { generateCouponId } from "@/lib/utils";
 
 export const createMovie = async (movieDetails: MovieDetails) => {
@@ -167,8 +168,9 @@ export const fetchMovies = async () => {
 
 export const fetchBookings = async () => {
     const bookings = await prisma.booking.findMany({
+        where: { paymentMethod: { not: 'DEMO' } },
         include: {
-            user: true,
+            user: { select: { id: true, fullName: true, email: true, contactNumber: true } },
             show: {
                 include: {
                     movie: true
@@ -187,7 +189,8 @@ export const fetchBookings = async () => {
     }));
 }
 
-export const fetchMovieWithShowsById = async (movieId: number): Promise<MovieWithShows | null> => {
+export const fetchMovieWithShowsById = async (movieId: number, demoUserId?: number): Promise<MovieWithShows | null> => {
+    if (!Number.isInteger(movieId) || movieId <= 0 || movieId > 2_147_483_647) return null;
     const movie = await prisma.movie.findFirst({
         where: {
             id: movieId
@@ -195,7 +198,14 @@ export const fetchMovieWithShowsById = async (movieId: number): Promise<MovieWit
         include: {
             shows: {
                 include: {
-                    bookings: true,
+                    bookings: {
+                        where: {
+                            ...(demoUserId ? { paymentMethod: 'DEMO', userId: demoUserId } : { paymentMethod: { not: 'DEMO' } }),
+                            showDate: { gte: startOfShowDay(Date.now() / 1000) - DAY_SECONDS / 2 },
+                            bookingStatus: { not: 'CANCELLED' },
+                        },
+                        select: { showDate: true, bookingDate: true, bookingStatus: true, seatsBooked: true },
+                    },
                     screen: true,
                 },
             },
@@ -205,41 +215,6 @@ export const fetchMovieWithShowsById = async (movieId: number): Promise<MovieWit
     return movie ? (movie as unknown as MovieWithShows) : null;
 }
 
-
-export const createBooking = async (bookingDetail: Booking) => {
-    const booking = await prisma.booking.create({
-        data: {
-            id: bookingDetail.id,
-            userId: bookingDetail.userId,
-            showId: bookingDetail.showId,
-            showDate: bookingDetail.showDate,
-            couponId: bookingDetail.couponId,
-            orderId: bookingDetail.orderId,
-            seatsCount: bookingDetail.seatsCount,
-            seatsBooked: bookingDetail.seatsBooked as unknown as Prisma.InputJsonValue,
-            totalPrice: bookingDetail.totalPrice,
-            bookingDate: bookingDetail.bookingDate,
-            paymentMethod: bookingDetail.paymentMethod,
-            bookingStatus: bookingDetail.bookingStatus as BookingStatus
-        }
-    })
-    return booking ?? null
-}
-
-
-export const createTicket = async (ticketDetails: Ticket) => {
-    const ticket = await prisma.ticket.create({
-        data: {
-            ticketId: ticketDetails.ticketId,
-            bookingId: ticketDetails.bookingId,
-            seatNumber: ticketDetails.seatNumber,
-            seatCategory: ticketDetails.seatCategory,
-            price: ticketDetails.price,
-            status: ticketDetails.status as TicketStatus
-        }
-    })
-    return ticket ?? null
-}
 
 export const fetchTicketById = async (ticketId: string) => {
     const ticket = await prisma.ticket.findUnique({
@@ -289,7 +264,8 @@ export const fetchBookingWithShowById = async(bookingId: string) => {
         include: {
             show: {
                 include: {
-                    movie: true
+                    movie: true,
+                    screen: true
                 }
             }
         }
@@ -299,43 +275,11 @@ export const fetchBookingWithShowById = async(bookingId: string) => {
 
     const bookingDetails = {
         movieName: booking.show.movie.title,
-        time: booking.show.showTime,
-        hallNumber: booking.show.screenId,
-        date: booking.show.startDate
+        time: showTimeOnDay(booking.show.showTime, bookingShowDay(booking.showDate)),
+        hallNumber: booking.show.screen.screenNumber,
+        date: bookingShowDay(booking.showDate)
     };
     return bookingDetails;
-}
-
-export const fetchBookingBySeat = async (seatNumber: string, showId: number, showDate: number) => {
-    // First cancel any expired pending bookings
-    await cancelExpiredPendingBookings();
-    
-    // Get all active bookings for the specific show and date
-    const bookings = await prisma.booking.findMany({
-        where: {
-            showId: showId,
-            showDate: showDate,
-            bookingStatus: {
-                not: 'CANCELLED' // Exclude cancelled bookings
-            }
-        },
-        include: {
-            show: {
-                include: {
-                    movie: true
-                }
-            }
-        }
-    });
-
-    // Check if any booking contains the requested seat
-    const booking = bookings.find((booking) => {
-        const seatsBooked: SeatWithPrice[] = booking?.seatsBooked as unknown as SeatWithPrice[];
-        return seatsBooked.some((seat) => seat.seat === seatNumber);
-    });
-
-    console.debug("Seat booking check:", { seatNumber, showId, showDate, found: !!booking });
-    return booking ?? null;
 }
 
 export const fetchBookingByOrderId = async (orderId: string) => {
@@ -347,26 +291,36 @@ export const fetchBookingByOrderId = async (orderId: string) => {
     return booking ?? null;
 }
 
-export const confirmBooking = async (orderId:string, refId: string) => {
-    const booking = await prisma.booking.update({
-        where: {
-            orderId
-        },
-        data : {
-            paymentRef: refId,
-            bookingStatus: "CONFIRMED"
+export async function confirmBooking(orderId: string, refId: string) {
+    return prisma.$transaction(async (tx) => {
+        const booking = await tx.booking.findUnique({ where: { orderId } });
+        if (!booking) return null;
+        if (booking.bookingStatus === 'CONFIRMED') return booking.paymentRef === refId ? booking : null;
+        const updated = await tx.booking.updateMany({
+            where: { id: booking.id, bookingStatus: 'PENDING', bookingDate: { gte: Math.floor(Date.now() / 1000) - 1800 } },
+            data: { paymentRef: refId, bookingStatus: 'CONFIRMED' },
+        });
+        if (!updated.count) {
+            return tx.booking.findFirst({ where: { id: booking.id, bookingStatus: 'CONFIRMED', paymentRef: refId } });
         }
-    })
-    
-    await prisma.ticket.updateMany({
-        where: {
-            bookingId: booking.id
-        },
-        data: {
-            status: "VALID"
+        await tx.ticket.updateMany({ where: { bookingId: booking.id, status: 'PENDING' }, data: { status: 'VALID' } });
+        if (booking.couponId) {
+            await tx.coupon.update({ where: { id: booking.couponId }, data: { usageCount: { increment: 1 } } });
         }
-    })
-    return booking ?? null;
+        return booking;
+    });
+}
+
+export async function cancelPendingBooking(id: string) {
+    await prisma.$transaction(async (tx) => {
+        const updated = await tx.booking.updateMany({
+            where: { id, bookingStatus: 'PENDING' },
+            data: { bookingStatus: 'CANCELLED' },
+        });
+        if (updated.count) {
+            await tx.ticket.updateMany({ where: { bookingId: id }, data: { status: 'CANCELLED' } });
+        }
+    });
 }
 
 export const fetchCouponByCode = async (code: string) => {
@@ -423,62 +377,25 @@ export const updateCouponUseCount = async(couponId: string) => {
     })
 }
 
-export const cancelExpiredPendingBookings = async () => {
-    try {
-        // Calculate 30 minutes ago timestamp
-        const thirtyMinutesAgo = Math.floor((Date.now() - 30 * 60 * 1000) / 1000);
-        
-        // Find all pending bookings older than 30 minutes
-        const expiredBookings = await prisma.booking.findMany({
+export async function cancelExpiredPendingBookings() {
+    return prisma.$transaction(async (tx) => {
+        const expired = await tx.booking.updateManyAndReturn({
             where: {
                 bookingStatus: 'PENDING',
-                bookingDate: {
-                    lt: thirtyMinutesAgo
-                }
-            }
+                bookingDate: { lt: Math.floor(Date.now() / 1000) - 1800 },
+            },
+            data: { bookingStatus: 'CANCELLED' },
+            select: { id: true },
         });
-
-        if (expiredBookings.length === 0) {
-            return { cancelledCount: 0, bookingIds: [] };
+        const bookingIds = expired.map(({ id }) => id);
+        if (bookingIds.length) {
+            await tx.ticket.updateMany({
+                where: { bookingId: { in: bookingIds } },
+                data: { status: 'CANCELLED' },
+            });
         }
-
-        // Get booking IDs for batch operations
-        const expiredBookingIds = expiredBookings.map(booking => booking.id);
-
-        // Update bookings to CANCELLED status
-        await prisma.booking.updateMany({
-            where: {
-                id: {
-                    in: expiredBookingIds
-                }
-            },
-            data: {
-                bookingStatus: 'CANCELLED'
-            }
-        });
-
-        // Update associated tickets to CANCELLED status
-        await prisma.ticket.updateMany({
-            where: {
-                bookingId: {
-                    in: expiredBookingIds
-                }
-            },
-            data: {
-                status: 'CANCELLED'
-            }
-        });
-
-        console.log(`Cancelled ${expiredBookings.length} expired pending bookings:`, expiredBookingIds);
-        
-        return { 
-            cancelledCount: expiredBookings.length, 
-            bookingIds: expiredBookingIds 
-        };
-    } catch (error) {
-        console.error('Error cancelling expired bookings:', error);
-        throw error;
-    }
+        return { cancelledCount: bookingIds.length, bookingIds };
+    });
 }
 
 export const countMovies = async () => {

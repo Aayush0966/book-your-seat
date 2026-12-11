@@ -1,6 +1,5 @@
 "use client"
 import React, { useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
 import { Search, X, Heart, Film } from 'lucide-react';
 import MovieCard from './MovieCard';
 import { Movie } from '@/types/movie';
@@ -50,21 +49,20 @@ const Movies: React.FC<MoviesProps> = ({ activeShows, upcomingShows }) => {
   };
 
   return (
-    <div id="movies" className="container mx-auto scroll-mt-24 px-4 md:px-8">
+    <div id="movies" className="cinema-wrap scroll-mt-24">
       <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
         <div>
-          <h2 className="text-3xl font-black tracking-tight text-white md:text-4xl">What&apos;s on</h2>
-          <p className="mt-1 text-white/60">Pick a film, choose a seat, and you&apos;re in.</p>
+          <h2 className="display-type text-[3.3rem] leading-none text-ink md:text-6xl">What&apos;s on</h2>
         </div>
-        <div role="tablist" aria-label="Movies" className="inline-flex self-start rounded-full bg-white/5 p-1 ring-1 ring-white/10">
+        <div role="tablist" aria-label="Movies" className="inline-flex self-start rounded-md bg-white/5 p-1 ring-1 ring-white/10">
           {([['now', 'Now showing', activeShows.length], ['soon', 'Coming soon', upcomingShows.length]] as const).map(([key, label, n]) => (
             <button
               key={key}
               role="tab"
               aria-selected={tab === key}
               onClick={() => switchTab(key)}
-              className={`rounded-full px-4 py-2 text-sm font-semibold transition md:px-5 ${
-                tab === key ? 'bg-white text-black' : 'text-white/70 hover:text-white'
+              className={`rounded-md px-4 py-2 text-sm font-semibold transition md:px-5 ${
+                tab === key ? 'bg-primary text-black' : 'text-white/70 hover:text-white'
               }`}
             >
               {label} <span className={tab === key ? 'text-black/50' : 'text-white/40'}>{n}</span>
@@ -82,7 +80,7 @@ const Movies: React.FC<MoviesProps> = ({ activeShows, upcomingShows }) => {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search titles, actors, directors"
-            className="w-full rounded-full border border-white/10 bg-white/5 py-2.5 pl-10 pr-10 text-base text-white placeholder:text-white/40 focus:border-primary/70 focus:outline-none focus:ring-2 focus:ring-primary/30 md:text-sm"
+            className="w-full rounded-md border border-white/10 bg-white/5 py-2.5 pl-10 pr-10 text-base text-white placeholder:text-white/40 focus:border-primary/70 focus:outline-none focus:ring-2 focus:ring-primary/30 md:text-sm"
           />
           {query && (
             <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-white/50 hover:text-white">
@@ -97,8 +95,8 @@ const Movies: React.FC<MoviesProps> = ({ activeShows, upcomingShows }) => {
               type="button"
               aria-pressed={genre === g}
               onClick={() => setGenre(g)}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm transition ${
-                genre === g ? 'bg-primary text-white' : 'bg-white/5 text-white/70 ring-1 ring-white/10 hover:bg-white/10 hover:text-white'
+              className={`shrink-0 rounded-md px-3.5 py-1.5 text-sm transition ${
+                genre === g ? 'bg-primary text-black' : 'bg-white/5 text-white/70 ring-1 ring-white/10 hover:bg-white/10 hover:text-white'
               }`}
             >
               {g}
@@ -108,8 +106,8 @@ const Movies: React.FC<MoviesProps> = ({ activeShows, upcomingShows }) => {
             type="button"
             aria-pressed={savedOnly}
             onClick={() => setSavedOnly((v) => !v)}
-            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm transition ${
-              savedOnly ? 'bg-white text-black' : 'bg-white/5 text-white/70 ring-1 ring-white/10 hover:bg-white/10 hover:text-white'
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-3.5 py-1.5 text-sm transition ${
+              savedOnly ? 'bg-primary text-black' : 'bg-white/5 text-white/70 ring-1 ring-white/10 hover:bg-white/10 hover:text-white'
             }`}
           >
             <Heart className={`h-3.5 w-3.5 ${savedOnly ? 'fill-current text-primary' : ''}`} />
@@ -118,15 +116,7 @@ const Movies: React.FC<MoviesProps> = ({ activeShows, upcomingShows }) => {
         </div>
       </div>
 
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={`${tab}-${genre}-${savedOnly}-${q}`}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.3 }}
-          className="mt-8"
-        >
+      <div key={tab} className="cinema-enter mt-8">
           {shown.length ? (
             <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:gap-x-6 lg:grid-cols-4 xl:grid-cols-5">
               {shown.map((m, i) => (
@@ -143,14 +133,13 @@ const Movies: React.FC<MoviesProps> = ({ activeShows, upcomingShows }) => {
                 {savedOnly && !saved.length ? 'Tap the heart on any poster to save it here.' : filtering ? 'Try another genre or search.' : 'Check back soon.'}
               </p>
               {filtering && (
-                <button type="button" onClick={clear} className="mt-5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black">
+                <button type="button" onClick={clear} className="mt-5 rounded-md bg-white px-4 py-2 text-sm font-semibold text-black">
                   Clear filters
                 </button>
               )}
             </div>
           )}
-        </motion.div>
-      </AnimatePresence>
+      </div>
     </div>
   );
 };

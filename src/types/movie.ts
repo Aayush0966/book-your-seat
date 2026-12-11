@@ -30,7 +30,7 @@ export interface Show {
   showTime: number;
   updatedAt: Date;
   createdAt: Date;
-  bookings?: Booking[];
+  bookings?: Pick<Booking, "showDate" | "bookingDate" | "bookingStatus" | "seatsBooked">[];
   movie?: Movie;
   screen?: Screen;
   pricing?: Price[] | JsonValue;
@@ -41,6 +41,7 @@ export interface MovieWithShows extends Movie {
 }
 
 export interface TicketDetails extends Ticket {
+  demo?: boolean;
   movieName: string;
   date: number;
   time: number;
@@ -174,7 +175,7 @@ export interface AuthProps {
 export type Status = "ACTIVE" | "COMPLETED" | "UPCOMING";
 export type BookingStatus = "CONFIRMED" | "CANCELLED" | "PENDING";
 export type TicketStatus = "VALID" | "USED" | "CANCELLED" | "PENDING";
-export type PaymentMethod = "ESEWA" | "KHALTI";
+export type PaymentMethod = "ESEWA" | "KHALTI" | "DEMO";
 
 export interface StepProps {
   movieDetails: MovieDetails;

@@ -1,53 +1,26 @@
-import { khaltiMethod } from "@/lib/constants"
-import { BookingRequest } from "@/types/movie"
-import axios from "axios"
+import axios from 'axios';
+import { khaltiMethod } from '@/lib/constants';
 
-export const getKhaltiPaymentUrl = async (bookingDetails: BookingRequest, orderId: string) => {
-    const payloadData = {
-        return_url: khaltiMethod.successUrl,
-        website_url: process.env.NEXTAUTH_URL,
-        amount: (bookingDetails.totalPrice * 100),
-        purchase_order_id: orderId,
-        purchase_order_name: 'movie tickets',
-    }
-
-    const response = await axios.post(khaltiMethod.paymentUrl, payloadData, {
-        headers: {
-            "Authorization": `key ${process.env.KHALTI_LIVE_SECRET_KEY}`
-        }
-    })
-    if (response.status == 200) {
-        return {
-            success: true,
-            data: response.data
-        }
-    }
-    else {
-        return {
-            success: false,
-            error: "payment failed. please try again later"
-        }
-    }
+function requestOptions() {
+  const secret = process.env.KHALTI_SECRET_KEY || process.env.KHALTI_LIVE_SECRET_KEY;
+  if (!secret) throw new Error('Khalti checkout is not configured');
+  return { timeout: 10_000, headers: { Authorization: `key ${secret}` } };
 }
 
-export const verifyKhaltiPayment = async (data: string) => {
-    const response = await axios.post(khaltiMethod.verifyUrl, {pidx: data}, {
-        headers: {
-            "Authorization": `key ${process.env.KHALTI_LIVE_SECRET_KEY}`
-        }
-    })
+export async function getKhaltiPaymentUrl(amount: number, orderId: string) {
+  const response = await axios.post<{ payment_url: string; pidx: string }>(khaltiMethod.paymentUrl, {
+    return_url: khaltiMethod.successUrl,
+    website_url: process.env.NEXTAUTH_URL,
+    amount: Math.round(amount * 100),
+    purchase_order_id: orderId,
+    purchase_order_name: 'Movie tickets',
+  }, requestOptions());
+  return { success: response.status === 200, data: response.data };
+}
 
-    if (response.status == 200) {
-        return {
-            success: true,
-            data: response.data
-        }
-    }
-    else {
-        return {
-            success: false,
-            message: "Error: while verifying payment"
-        }
-    }
-
+export async function verifyKhaltiPayment(pidx: string, amount: number) {
+  const { data } = await axios.post<{ pidx: string; status: string; total_amount: number }>(
+    khaltiMethod.verifyUrl, { pidx }, requestOptions(),
+  );
+  return data.status === 'Completed' && data.pidx === pidx && data.total_amount === Math.round(amount * 100) ? pidx : null;
 }

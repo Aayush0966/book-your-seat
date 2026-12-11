@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+import prisma from '@/lib/prisma';
+import { DEMO_DOMAIN } from '@/lib/demo';
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { handleLogin } from './services/userService';
@@ -5,6 +8,17 @@ import { CredentialsType } from './types/auth';
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
+    Credentials({
+      id: 'demo',
+      name: 'Demo',
+      credentials: {},
+      async authorize() {
+        const user = await prisma.user.create({
+          data: { fullName: 'Demo Visitor', email: `${randomUUID()}${DEMO_DOMAIN}` },
+        });
+        return { id: String(user.id), name: user.fullName, email: user.email, role: user.role };
+      },
+    }),
     Credentials({
       async authorize(credentials) {
         try {
@@ -58,5 +72,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       return baseUrl
     }
   },
+  trustHost: true,
   secret: process.env.NEXTAUTH_SECRET,
 });

@@ -1,13 +1,15 @@
+import { isDemoAccount } from '@/lib/demo';
 import * as userQueries from "@/database/user/queries";
 import { sendForgetPasswordCode, sendWelcomeEmail } from "@/lib/nodeMailer";
 import { comparePasswords, saltAndHashPassword } from "@/lib/password";
 import { SignupDetails } from "@/types/auth";
 import { welcomeMailOptions } from "./mailTemplates/welcomeMail";
-import { genOTP } from "@/lib/utils";
+import { randomInt } from "node:crypto";
 import { sendCodeMailOptions } from "./mailTemplates/forgetPassMail";
 
 
 export const handleCreateAccount = async (signupDetails: SignupDetails) => {
+    if (isDemoAccount(signupDetails.email)) return { success: false, error: 'This email is reserved for the demo.' };
     const existingUser = await userQueries.getUserByEmail(signupDetails.email);
     if (existingUser) {
         return { success: false, error: "User already exists" }
@@ -18,20 +20,18 @@ export const handleCreateAccount = async (signupDetails: SignupDetails) => {
     if (!newUser) {
         return { success: false, error: "Something went wrong" }
     }
-    const emailSent = await sendWelcomeEmail(welcomeMailOptions(newUser.email, newUser.fullName))
-    if (!emailSent) {
-        return { success: false, error: "Something went wrong" }
-
+    if (process.env.EMAIL && process.env.EMAIL_PASSWORD) {
+        await sendWelcomeEmail(welcomeMailOptions(newUser.email, newUser.fullName));
     }
     return { success: true, data: newUser }
 }
 
 export const handleLogin = async (email: string, password: string) => {
     const existingUser = await userQueries.getUserByEmailWithPassword(email);
-    if (!existingUser) {
+    if (!existingUser?.password) {
         return null;
     }
-    const isValid = await comparePasswords(password, existingUser.password as string);
+    const isValid = await comparePasswords(password, existingUser.password);
     if (!isValid) {
         return null;
     }
@@ -45,87 +45,28 @@ export const fetchUserDetails = async (userId: number) => {
     return user ?? null;
 }
 
-export const sendCode = async (email: string) => {
-    const user = await userQueries.getUserByEmail(email)
-    if (!user) return {
-        success: false,
-        error: 'user not found'
-    }
-    const token = await genOTP();
-    const otpCreationTime = Date.now();
-    const expiresAt = 10 * 60 * 1000
-    const otpExpiresAt = otpCreationTime + expiresAt;
-    await userQueries.updateOTP(email, token, otpExpiresAt)
-    const sendToken = await sendForgetPasswordCode(sendCodeMailOptions(email, user.fullName, token))
-    if (!sendToken) return {
-        success: false,
-        error: "error sending mail"
-    }
-    return {
-        success: true,
-        message: 'OTP sent successfully'
-    };
+export async function sendCode(email: string) {
+    if (!process.env.EMAIL || !process.env.EMAIL_PASSWORD) throw new Error('Email delivery is not configured');
+    if (isDemoAccount(email)) return;
+
+    const user = await userQueries.getUserByEmailWithPassword(email);
+    if (!user?.password) return;
+
+    const now = Date.now();
+    const code = randomInt(100_000, 1_000_000);
+    const stored = await userQueries.setPasswordResetCode(email, code, now);
+    if (stored) await sendForgetPasswordCode(sendCodeMailOptions(email, user.fullName, code));
 }
 
-export const verifyCode = async (email: string, code: number) => {
-    const user = await userQueries.getUserByEmail(email)
-    if (!user) return {
-        success: false,
-        error: 'user not found'
-    }
-    if (user.otp != code) {
-        return {
-            success: false,
-            error: "OTP is incorrect"
-        }
-    }
-    if (user.otpExpiresAt! < Date.now()) {
-        return {
-            success: false,
-            error: "OTP has been expired"
-        }
-    }
-    return {
-        success: true,
-        message: "now enter your new password"
-    }
-}
-
-export const updateNewPassword = async (email: string, password: string, otp: number) => {
+export async function verifyCode(email: string, code: number) {
     const user = await userQueries.getUserByEmail(email);
-    if (!user) {
-        return {
-            success: false,
-            error: 'user not found'
-        };
-    }
-    // if (user.otp !== otp) {
-    //     console.log('OTP is incorrect');
-    //     return {
-    //         success: false,
-    //         error: 'OTP is incorrect'
-    //     };
-    // }
-    // if (user.otpExpiresAt! <= Date.now()) {
-    //     console.log('OTP has expired');
-    //     return {
-    //         success: false,
-    //         error: 'OTP has expired'
-    //     };
-    // }
-    const hashedPass = await saltAndHashPassword(password);
-    const updatedUser = await userQueries.updatePassword(email, hashedPass);
-    if (!updatedUser) {
-        return {
-            success: false,
-            error: 'something went wrong'
-        };
-    }
-    return {
-        success: true,
-        message: 'password changed successfully'
-    };
-};
+    return !isDemoAccount(email) && user?.otp === code && Number(user.otpExpiresAt) > Date.now();
+}
+
+export async function updateNewPassword(email: string, password: string, otp: number) {
+    if (!await verifyCode(email, otp)) return false;
+    return userQueries.updatePassword(email, await saltAndHashPassword(password), otp);
+}
 
 // Google OAuth functions
 export const handleGoogleSignIn = async (email: string, name: string, googleId: string) => {

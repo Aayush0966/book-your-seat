@@ -2,7 +2,6 @@
 import type { Metadata } from 'next';
 import '@/app/globals.css';
 import Navigation from '@/components/Navigation';
-import {SessionProvider } from 'next-auth/react';
 import { TooltipProvider } from '@radix-ui/react-tooltip';
 import Footer from '@/components/Footer';
 
@@ -24,12 +23,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-        <SessionProvider>
         <TooltipProvider>
-        <Navigation />
-        {children}
-        <Footer />
+        <div className="flex min-h-screen flex-col">
+          <Navigation />
+          <div className="flex-1">{children}</div>
+          <Footer />
+        </div>
         </TooltipProvider>
-        </SessionProvider>
   );
 }

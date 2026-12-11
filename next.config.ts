@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   compiler: {
     removeConsole: process.env.APP_ENV === 'production',
   },
@@ -34,7 +35,7 @@ const nextConfig: NextConfig = {
     ],
     formats: ['image/webp', 'image/avif'],
     minimumCacheTTL: 60 * 60 * 24 * 30,
-    unoptimized: process.env.NODE_ENV === 'production',
+    unoptimized: true,
   },
   async headers() {
     return [
@@ -65,7 +66,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: 'Cache-Control',
-            value: 'public, max-age=300, s-maxage=300',
+            value: 'private, no-store',
           },
         ],
       },

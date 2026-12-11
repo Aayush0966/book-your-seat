@@ -11,15 +11,14 @@ A modern, full-stack movie ticket booking platform built with Next.js 15, featur
 ## 👀 Trying the demo
 
 - **Browse without an account**: the home page, movie pages, ticket rates and contact page are public.
-- **Book in one click**: when you pick a showtime you are asked to sign in. Press **Try the demo account** (or **Use the demo account** on the home page) and you land straight back on the movie you were booking.
-- **Watchlist**: tap the heart on any poster to save it; the **Watchlist** filter shows your saved films (stored in your browser).
-- **Search and filter**: search by title, actor or director and filter by genre, for films now showing or coming soon.
-- **Demo coupon**: `WELCOME10` takes 10% off at checkout (created by the seed script).
+- **Try the demo** from the sign-in page. If you selected a showtime first, the demo takes you straight to its seat map.
+- The demo gives each visitor a separate booking history and simulated checkout. Demo tickets do not reserve live inventory and cannot be used for admission.
+- Use coupon `WELCOME10` on a seeded database to preview a 10% discount.
 
 ## 🧪 Test Credentials
 
 ### 🔐 User Login Credentials
-For testing the application, use these credentials:
+These seeded credentials also enter demo mode. Use a regular account with the gateway sandbox configuration below to test eSewa or Khalti:
 - **Email**: `test@gmail.com`
 - **Password**: `test123`
 
@@ -50,10 +49,10 @@ For testing the application, use these credentials:
 ### 🎭 User Features
 - **Movie Discovery**: Browse latest movies with detailed information
 - **Smart Seat Selection**: Interactive seat map with responsive design
-- **Secure Booking**: End-to-end encrypted booking process with OTP verification
+- **Booking**: Server-validated prices, seat reservations and payment confirmation
 - **Multiple Payment Options**: Support for eSewa and Khalti payment gateways
 - **Digital Tickets**: QR code-enabled tickets with PDF download
-- **User Profiles**: Manage bookings, view history, and update preferences
+- **User Profiles**: View booking history, tickets and account details
 - **Responsive Design**: Optimized for desktop, tablet, and mobile devices
 
 ### 🛠️ Admin Features
@@ -67,7 +66,7 @@ For testing the application, use these credentials:
 
 ### 🔐 Security Features
 - **NextAuth.js Integration**: Secure authentication with multiple providers
-- **OTP Verification**: Two-factor authentication for bookings
+- **OTP Verification**: Email verification for password recovery and admin access
 - **JWT Tokens**: Secure API authentication
 - **Input Validation**: Comprehensive validation using Zod schemas
 - **SQL Injection Protection**: Prisma ORM with parameterized queries
@@ -123,7 +122,7 @@ npm install
 ```
 
 ### 3. Environment Setup
-Create a `.env.local` file in the root directory:
+Create a `.env` file in the root directory so both Next.js and the Prisma CLI load it:
 
 ```env
 # Database
@@ -138,16 +137,17 @@ NEXTAUTH_URL="http://localhost:3000"
 GOOGLE_CLIENT_ID="your-google-client-id"
 GOOGLE_CLIENT_SECRET="your-google-client-secret"
 
-# Email Configuration
-EMAILJS_SERVICE_ID="your-emailjs-service-id"
-EMAILJS_TEMPLATE_ID="your-emailjs-template-id"
-EMAILJS_PUBLIC_KEY="your-emailjs-public-key"
-
-# Admin Email Configuration
-NEXT_PUBLIC_MY_EMAIL="your-email@example.com"  # Optional: Set your email to receive admin OTPs
+# SMTP for password recovery and admin OTPs
+EMAIL="your-gmail-address"
+EMAIL_PASSWORD="your-gmail-app-password"
+MY_EMAIL="your-admin-email"
+ADMIN_PASSWORD="your-admin-password"
 
 # Payment Gateways
 ESEWA_MERCHANT_ID="your-esewa-merchant-id"
+ESEWA_SECRET_KEY="your-esewa-secret-key"
+ESEWA_TEST_URL="https://rc-epay.esewa.com.np/api/epay"
+KHALTI_TEST_URL="https://dev.khalti.com/api/v2"
 KHALTI_SECRET_KEY="your-khalti-secret-key"
 
 # External APIs
@@ -280,8 +280,7 @@ npm run prisma:reset-dev # Reset development database
 - `PUT /api/bookings/[id]` - Update booking status
 
 ### Payment Endpoints
-- `POST /api/payment/esewa` - Process eSewa payment
-- `POST /api/payment/khalti` - Process Khalti payment
+- `POST /api/payment` - Verify an eSewa or Khalti payment
 - `GET /api/payment/verify` - Verify payment status
 
 ## 🚀 Deployment

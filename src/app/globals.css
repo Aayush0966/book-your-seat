@@ -2,15 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  font-family: Arial, Helvetica, sans-serif;
-}
-
 @layer base {
-  :root {
-    --radius: 0.5rem;
-  }
-  
   /* Prevent horizontal overflow */
   html, body {
     overflow-x: hidden;
@@ -129,4 +121,146 @@ body {
   /* Horizontal rails (hero posters, genre chips) scroll without a visible bar. */
   .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --radius: 0.625rem;
+  }
+
+  body {
+    @apply bg-canvas text-ink;
+    font-family: 'Manrope', system-ui, sans-serif;
+  }
+
+  :focus-visible {
+    outline: 2px solid theme(colors.primary);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    @apply bg-primary text-black;
+  }
+}
+
+@layer components {
+  .cinema-wrap {
+    @apply mx-auto w-full max-w-[1320px] px-4 sm:px-6 lg:px-10;
+  }
+
+  .display-type {
+    font-family: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+    font-weight: 700;
+    letter-spacing: -.018em;
+  }
+
+  .cinema-kicker {
+    @apply text-[11px] font-bold uppercase tracking-[.21em] text-primary;
+  }
+
+  .cinema-button {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-transparent px-5 py-2.5 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45;
+  }
+
+  .cinema-button-primary {
+    @apply bg-primary text-[#19100a] hover:bg-[#ffab78];
+  }
+
+  .cinema-button-outline {
+    @apply border-white/20 bg-black/15 text-ink hover:border-white/40 hover:bg-white/10;
+  }
+
+  .cinema-icon {
+    @apply grid size-8 place-items-center rounded text-ink transition-colors hover:bg-white/15;
+  }
+
+  .nav-link {
+    @apply relative flex h-full items-center text-sm font-semibold text-muted transition-colors hover:text-ink aria-[current=page]:text-ink;
+  }
+
+  .nav-link[aria-current='page']::after {
+    @apply absolute inset-x-0 bottom-0 h-0.5 bg-primary content-[''];
+  }
+
+  .cinema-panel {
+    @apply rounded-xl border border-line bg-panel;
+  }
+
+  .cinema-field {
+    @apply min-h-11 w-full rounded-md border border-line bg-canvas px-3 py-2 text-base text-ink placeholder:text-muted/75;
+  }
+
+  .cinema-option {
+    @apply rounded-md border border-line bg-white/[.035] px-3 py-2 text-sm font-semibold text-ink transition-colors hover:border-primary/60 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary;
+  }
+}
+
+.cinema-hero {
+  background: linear-gradient(130deg, #1d1815, #0e0d0b 70%);
+}
+
+.hero-art {
+  object-position: center 36%;
+  animation: cinema-in 350ms ease-out both;
+}
+
+.hero-shade {
+  background:
+    linear-gradient(0deg, #11100e 0%, #11100e70 35%, transparent 78%),
+    linear-gradient(90deg, #11100ef5 0%, #11100ebe 27%, #11100e16 66%, transparent 100%);
+}
+
+.cinema-enter {
+  animation: cinema-in 230ms ease-out both;
+}
+
+@keyframes cinema-in {
+  from { opacity: .65; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 640px) {
+  .hero-shade {
+    background: linear-gradient(0deg, #11100e 5%, #11100ef0 29%, #11100e71 63%, #11100e15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+@font-face {
+  font-family: 'Barlow Condensed';
+  src: url('/fonts/barlow-condensed-700.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Manrope';
+  src: url('/fonts/manrope.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+@media print {
+  .ticket-print {
+    color: #141210 !important;
+    background: white !important;
+    border-color: #aaa !important;
+  }
+
+  .ticket-print .text-muted,
+  .ticket-print .text-primary,
+  .ticket-print .cinema-kicker {
+    color: #333 !important;
+  }
 }

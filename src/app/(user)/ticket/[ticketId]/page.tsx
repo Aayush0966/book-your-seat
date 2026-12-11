@@ -41,20 +41,11 @@ const page = async ({params}: {params: Promise<{ticketId: string}>}) => {
     
     if (!ticketDetails) {
         return (
-            <div className="min-h-screen bg-[#0c0708] text-white flex items-center justify-center px-4 pt-28 pb-16">
-                <div className="w-full max-w-md rounded-2xl bg-white/5 p-8 text-center ring-1 ring-white/10">
-                    <h2 className="text-2xl font-bold tracking-tight text-white">Ticket Not Found</h2>
-                    <p className="mb-6 mt-2 text-white/60">
-                        The ticket you&apos;re looking for doesn&apos;t exist or has been removed.
-                    </p>
-                    <Link
-                        href="/"
-                        className="inline-flex items-center justify-center rounded-full bg-primary px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-primary/30 transition hover:bg-dark-primary"
-                    >
-                        Return to Home
-                    </Link>
-                </div>
-            </div>
+            <main className="cinema-wrap flex min-h-[60vh] flex-col items-start justify-center gap-4 py-12">
+                <h1 className="display-type text-6xl">Ticket not found</h1>
+                <p className="text-muted">This ticket is unavailable for your account.</p>
+                <Link href="/profile" className="cinema-button cinema-button-primary">My bookings</Link>
+            </main>
         );
     }
 

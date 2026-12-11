@@ -1,9 +1,6 @@
 
 import type { Metadata } from 'next';
 import '@/app/globals.css';
-import { SessionProvider } from 'next-auth/react';
-import { Toaster } from 'react-hot-toast';
-import { ShowProvider } from '@/context/showContext';
 
 
 // const roboto = Roboto({
@@ -22,11 +19,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-        <SessionProvider>
-        <ShowProvider>
-        {children}
-        </ShowProvider>
-        </SessionProvider>
+        <div className="dark min-h-screen bg-canvas text-ink">{children}</div>
 
   );
 }

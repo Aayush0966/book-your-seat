@@ -28,3 +28,11 @@ export const verifyUser = async (credentials: CredentialsType) => {
 export const logoutUser = async () => {
     await signOut();
 }
+export async function startDemo() {
+  try {
+    await signIn('demo', { redirect: false });
+    return { success: true };
+  } catch {
+    return { error: 'The demo is unavailable right now. Please try again shortly.' };
+  }
+}

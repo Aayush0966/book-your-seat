@@ -2,7 +2,7 @@ import jwt from 'jsonwebtoken';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 
-const ADMIN_JWT_SECRET = process.env.ADMIN_JWT_SECRET || 'your-super-secret-admin-key';
+const ADMIN_JWT_SECRET = process.env.ADMIN_JWT_SECRET || process.env.NEXTAUTH_SECRET;
 const ADMIN_TOKEN_EXPIRY = '24h';
 
 export interface AdminTokenPayload {
@@ -14,6 +14,7 @@ export interface AdminTokenPayload {
 }
 
 export const generateAdminToken = (userId: number, email: string, role: string): string => {
+  if (!ADMIN_JWT_SECRET) throw new Error('Set ADMIN_JWT_SECRET or NEXTAUTH_SECRET');
   const payload: AdminTokenPayload = {
     userId,
     email,
@@ -25,6 +26,7 @@ export const generateAdminToken = (userId: number, email: string, role: string):
 };
 
 export const verifyAdminToken = (token: string): AdminTokenPayload | null => {
+  if (!ADMIN_JWT_SECRET) return null;
   try {
     const decoded = jwt.verify(token, ADMIN_JWT_SECRET) as AdminTokenPayload;
     return decoded;
@@ -50,7 +52,8 @@ export const getAuthenticatedAdmin = async (): Promise<AdminTokenPayload | null>
   if (!token) {
     return null;
   }
-  return verifyAdminToken(token);
+  const admin = verifyAdminToken(token);
+  return admin?.role === 'ADMIN' ? admin : null;
 };
 
 export const requireAdminAuth = async (): Promise<NextResponse | null> => {

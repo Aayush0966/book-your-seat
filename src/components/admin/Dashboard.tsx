@@ -50,7 +50,7 @@ const Dashboard = () => {
           <p className="text-gray-600 dark:text-gray-400 mb-4">{error}</p>
           <button 
             onClick={() => window.location.reload()} 
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+            className="px-4 py-2 bg-primary text-black rounded-lg hover:bg-dark-primary transition-colors"
           >
             Retry
           </button>
@@ -60,10 +60,10 @@ const Dashboard = () => {
   }
 
   return (
-    <div className="min-h-screen flex bg-gray-50 dark:bg-gray-900">
+    <div className="min-h-screen bg-canvas md:flex">
       <Sidebar activeItem={activeItem} setActiveItem={setActiveItem} />
-      <div className="flex-1 ml-64 transition-all duration-300 ease-in-out">
-        <div className="p-4 min-h-screen">
+      <div className="min-w-0 flex-1">
+        <div className="min-h-screen p-3 sm:p-5">
           {renderComponent()}
         </div>
       </div>

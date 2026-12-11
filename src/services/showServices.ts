@@ -1,7 +1,12 @@
-import {Booking, BookingRequest, MovieDetails, SeatWithPrice, Showtime, Status, Ticket, TicketDetails, Price, BookingDetails } from "@/types/movie";
+import {BookingRequest, MovieDetails, SeatWithPrice, Showtime, Status, TicketDetails, Price, BookingDetails } from "@/types/movie";
 import * as showQueries from "@/database/shows/queries"
 import { auth } from "@/auth";
-import { generateBookingId, generateTicketId } from "@/lib/utils";
+import { randomUUID } from 'node:crypto';
+import { Prisma } from '@prisma/client';
+import prisma from '@/lib/prisma';
+import { isDemoAccount } from '@/lib/demo';
+import { screenPrices, seatRows } from '@/lib/seating';
+import { DAY_SECONDS, runsOnDay, showTimeOnDay, startOfShowDay } from '@/lib/showSchedule';
 
 
 export const addMovieAndShow = async (movieDetails: MovieDetails) => {
@@ -65,9 +70,9 @@ export const addMovieAndShow = async (movieDetails: MovieDetails) => {
 // };
 
 
-export const fetchShowsByMovieId = async (movieId: number) => {
+export const fetchShowsByMovieId = async (movieId: number, demoUserId?: number) => {
     try {
-        const movie = await showQueries.fetchMovieWithShowsById(movieId)
+        const movie = await showQueries.fetchMovieWithShowsById(movieId, demoUserId)
         if (!movie) return null;
         return movie
     } catch (error) {
@@ -125,121 +130,91 @@ export const fetchHomeMovies = async () => {
     };
 };
 
-export const bookShow = async (bookingDetails: BookingRequest) => {
+export async function bookShow(details: Pick<BookingRequest, 'showId' | 'showDate' | 'couponCode' | 'paymentMethod'> & { totalPrice?: number; seatsBooked: Pick<SeatWithPrice, 'seat'>[] }) {
     const session = await auth();
-    
-    await showQueries.cancelExpiredPendingBookings();
-    
-    const seatsCount = bookingDetails.seatsBooked.length;
-    
-    // Check each seat individually to provide specific error messages
-    for (const seat of bookingDetails.seatsBooked) {
-        const existingBooking = await showQueries.fetchBookingBySeat(seat.seat, bookingDetails.showId, bookingDetails.showDate);
-        if (existingBooking) {
-            return {
-                success: false,
-                error: `Seat ${seat.seat} is already booked for this show`
-            };
+    const userId = Number(session?.user?.id);
+    if (!userId) return { error: 'Sign in to book a show.' };
+    const demo = details.paymentMethod === 'DEMO';
+    if (demo !== isDemoAccount(session?.user?.email)) return { error: 'Choose a payment method available for your account.' };
+
+    return prisma.$transaction(async (tx) => {
+        // Serialize reservations for the same show. The seat check and ticket
+        // creation run in the same transaction after this lock is acquired.
+        await tx.$queryRaw`SELECT id FROM "Show" WHERE id = ${details.showId} FOR UPDATE`;
+        const show = await tx.show.findUnique({
+            where: { id: details.showId },
+            include: { screen: true, movie: { select: { status: true } } },
+        });
+        const now = Math.floor(Date.now() / 1000);
+        const day = details.showDate;
+        if (!show || show.movie.status !== 'ACTIVE' || day !== startOfShowDay(day) ||
+            !runsOnDay(show, day) || showTimeOnDay(show.showTime, day) <= now) {
+            return { error: 'This showtime is no longer available.' };
         }
-    }
 
-    // Double-check all seats again (race condition protection)
-    const booked = await Promise.all(
-        bookingDetails.seatsBooked.map(async (seat) => {
-            const booking = await showQueries.fetchBookingBySeat(seat.seat, bookingDetails.showId, bookingDetails.showDate);
-            if (booking) return seat.seat; // Return the seat number for better error reporting
-            return null;
-        })
-    );
+        const prices = screenPrices(show.pricing, show.screenId);
+        if (!prices) return { error: 'Seat prices are unavailable for this show.' };
 
-    const bookedSeats = booked.filter(seat => seat !== null);
-    if (bookedSeats.length > 0) {
-        return {
-            success: false,
-            error: `The following seats are already booked: ${bookedSeats.join(', ')}`
-        };
-    }
-
-    // Handle coupon validation - only process if coupon code is provided
-    let coupon = null;
-    if (bookingDetails.couponCode && bookingDetails.couponCode.trim() !== '') {
-        coupon = await showQueries.fetchCouponByCode(bookingDetails.couponCode);
-        
-        if (!coupon) {
-            return {
-                success: false,
-                error: 'Invalid coupon code'
-            };
+        const validSeats = new Map(seatRows(show.screen.totalSeats).flatMap(({ seats, category }) =>
+            seats.map((seat) => [seat, prices[category]] as const),
+        ));
+        const selections = details.seatsBooked.map(({ seat }) => seat);
+        if (new Set(selections).size !== selections.length || selections.some((seat) => !(Number(validSeats.get(seat)) > 0))) {
+            return { error: 'Choose valid, unique seats from the seat map.' };
         }
-        
-        // Validate coupon is active and not expired
-        if (coupon.expiryDate < (Date.now() / 1000) || !coupon.isActive) {
-            return {
-                success: false,
-                error: 'Coupon has expired or is inactive'
-            };
+
+        const reservations = await tx.booking.findMany({
+            where: {
+                showId: show.id,
+                showDate: { gte: day - DAY_SECONDS / 2, lt: day + DAY_SECONDS / 2 },
+                ...(demo ? { paymentMethod: 'DEMO', userId } : { paymentMethod: { not: 'DEMO' } }),
+                OR: [
+                    { bookingStatus: 'CONFIRMED' },
+                    { bookingStatus: 'PENDING', bookingDate: { gte: now - 1800 } },
+                ],
+            },
+            select: { seatsBooked: true },
+        });
+        const blocked = new Set(reservations.flatMap(({ seatsBooked }) => (seatsBooked as unknown as SeatWithPrice[]).map(({ seat }) => seat)));
+        const conflict = selections.find((seat) => blocked.has(seat));
+        if (conflict) return { error: `Seat ${conflict.split('/')[1]} is no longer available. Reopen the show to see the latest seats.` };
+
+        const coupon = details.couponCode
+            ? await tx.coupon.findUnique({ where: { code: details.couponCode.trim().toUpperCase() } })
+            : null;
+        if (details.couponCode && (!coupon?.isActive || coupon.expiryDate < now)) {
+            return { error: 'This coupon has expired or is unavailable.' };
         }
-        
-        // Update coupon usage count only if coupon is valid
-        await showQueries.updateCouponUseCount(coupon.id);
-    }
 
-    const bookingDetail: Booking = {
-        id: generateBookingId(),
-        userId: session?.user?.id ? parseInt(session.user.id) : 0,
-        showId: bookingDetails.showId,
-        showDate: bookingDetails.showDate,
-        seatsCount,
-        orderId: (Date.now() / 1000).toLocaleString(),
-        seatsBooked: bookingDetails.seatsBooked,
-        totalPrice: bookingDetails.totalPrice,
-        couponId: coupon?.id, // Use optional chaining to handle null coupon
-        bookingDate: bookingDetails.bookingDate,
-        bookingStatus: "PENDING",
-        paymentMethod: bookingDetails.paymentMethod
-    };
-
-    // Final check before creating booking (triple protection)
-    const finalCheck = await Promise.all(
-        bookingDetails.seatsBooked.map(async (seat) => {
-            const booking = await showQueries.fetchBookingBySeat(seat.seat, bookingDetails.showId, bookingDetails.showDate);
-            return booking ? seat.seat : null;
-        })
-    );
-
-    const finalBookedSeats = finalCheck.filter(seat => seat !== null);
-    if (finalBookedSeats.length > 0) {
-        return {
-            success: false,
-            error: `Race condition detected: seats ${finalBookedSeats.join(', ')} were just booked by another user`
-        };
-    }
-
-    const newBooking = await showQueries.createBooking(bookingDetail);
-
-    if (newBooking) {
-        await Promise.all(
-            bookingDetails.seatsBooked.map(async (seatInfo) => {
-                const [category, number] = seatInfo.seat.split('/');
-                const ticketDetails: Ticket = {
-                    ticketId: generateTicketId(),
-                    bookingId: newBooking.id,
-                    seatNumber: number,
-                    seatCategory: category,
-                    price: seatInfo.price,
-                    status: "PENDING"
-                };
-                return await showQueries.createTicket(ticketDetails);
-            })
-        );
-
-        return { success: true, message: "Booked successfully", booked: newBooking };
-    }
-
-    return {
-        success: false,
-        error: 'Something went wrong. Please try again later.'
-    };
+        const seatsBooked = selections.map((seat) => ({ seat, price: validSeats.get(seat)! }));
+        const subtotal = seatsBooked.reduce((total, { price }) => total + price, 0);
+        const totalPrice = subtotal - Math.floor(subtotal * ((coupon?.discount ?? 0) / 100));
+        if (details.totalPrice !== undefined && Math.abs(details.totalPrice - totalPrice) > 0.01) {
+            return { error: 'The price has changed. Reopen the show and review the updated total before paying.' };
+        }
+        const booked = await tx.booking.create({
+            data: {
+                userId,
+                showId: show.id,
+                showDate: day,
+                orderId: randomUUID(),
+                seatsBooked: seatsBooked as Prisma.InputJsonValue,
+                seatsCount: seatsBooked.length,
+                totalPrice,
+                couponId: coupon?.id,
+                bookingDate: now,
+                bookingStatus: demo ? 'CONFIRMED' : 'PENDING',
+                paymentMethod: details.paymentMethod,
+                tickets: {
+                    create: seatsBooked.map(({ seat, price }) => {
+                        const [seatCategory, seatNumber] = seat.split('/');
+                        return { seatNumber, seatCategory, price, status: demo ? 'VALID' : 'PENDING' };
+                    }),
+                },
+            },
+        });
+        return { booked };
+    });
 }
 
 export const fetchBookingDetails = async (bookingId: string): Promise<BookingDetails | null> => {
@@ -261,18 +236,6 @@ export const fetchBookingDetails = async (bookingId: string): Promise<BookingDet
         return null; // Booking doesn't belong to the current user
     }
 
-    // Check if this specific booking has expired and should be cancelled
-    const thirtyMinutesAgo = Math.floor((Date.now() - 30 * 60 * 1000) / 1000);
-    if (booking.bookingStatus === 'PENDING' && booking.bookingDate < thirtyMinutesAgo) {
-        // Cancel this specific booking if it's expired
-        await showQueries.cancelExpiredPendingBookings();
-        // Fetch the updated booking
-        const updatedBooking = await showQueries.fetchBookingById(bookingId);
-        if (updatedBooking) {
-            booking.bookingStatus = updatedBooking.bookingStatus;
-        }
-    }
-
     const showDetails = await showQueries.fetchBookingWithShowById(booking.id);
     if (!showDetails) return null;
 
@@ -283,6 +246,7 @@ export const fetchBookingDetails = async (bookingId: string): Promise<BookingDet
         ...booking,
         seatsBooked: booking.seatsBooked as unknown as SeatWithPrice[],
         movieName: showDetails.movieName!,
+        showDate: showDetails.date,
         time: showDetails.time,
         hallNumber: showDetails.hallNumber,
         tickets
@@ -296,6 +260,7 @@ export const fetchShowDetailsByTicketId = async (ticketId: string) => {
         return null; // User not authenticated
     }
 
+    await showQueries.cancelExpiredPendingBookings();
     const ticket = await showQueries.fetchTicketById(ticketId);
     if (!ticket) return null;
 
@@ -314,6 +279,7 @@ export const fetchShowDetailsByTicketId = async (ticketId: string) => {
 
     const ticketDetails: TicketDetails = {
         ...ticket,
+        demo: booking.paymentMethod === 'DEMO',
         movieName: showDetails.movieName!,
         date: showDetails.date,
         time: showDetails.time,

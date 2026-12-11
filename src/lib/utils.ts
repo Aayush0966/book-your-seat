@@ -20,6 +20,7 @@ export const genOTP = async () => {
 
 export const formatTime = (timestamp: number) => {
   return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'UTC',
     hour: 'numeric',
     minute: 'numeric',
     hour12: true
@@ -28,6 +29,7 @@ export const formatTime = (timestamp: number) => {
 
 export const formatDate = (timestamp: number) => {
   return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'UTC',
     year: 'numeric',
     month: 'long',
     day: 'numeric'

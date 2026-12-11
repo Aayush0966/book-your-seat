@@ -1,3 +1,4 @@
+import { DEMO_DOMAIN, DEMO_EMAIL } from '@/lib/demo';
 import prisma from "@/lib/prisma"
 import { SignupDetails } from "@/types/auth"
 
@@ -124,7 +125,12 @@ export const getUserByIdWithBookings = async (userId: number) => {
         where: {
             id: userId
         },
-        include: {
+        select: {
+            id: true,
+            fullName: true,
+            email: true,
+            contactNumber: true,
+            createdAt: true,
             bookings: {
                 include: {
                     show: {
@@ -146,17 +152,14 @@ export const getUserByIdWithBookings = async (userId: number) => {
 
 export const fetchAllUsers = async () => {
     const users = await prisma.user.findMany({
-        where: {
-            role: 'USER'
-        }
-    })
-    if (!users) return null;
-    
-    return users.map(user => ({
+        where: { role: 'USER', NOT: [{ email: DEMO_EMAIL }, { email: { endsWith: DEMO_DOMAIN } }] },
+        select: { id: true, fullName: true, email: true, role: true, contactNumber: true, createdAt: true, updatedAt: true },
+    });
+    return users.map((user) => ({
         ...user,
-        contactNumber: user.contactNumber ? Number(user.contactNumber) : null
+        contactNumber: user.contactNumber ? Number(user.contactNumber) : null,
     }));
-}
+};
 
 export const updateOTP = async (email: string, otp: number, otpExpiresAt: number) => {
     const user = await prisma.user.update({
@@ -171,16 +174,20 @@ export const updateOTP = async (email: string, otp: number, otpExpiresAt: number
     return user;
 }
 
-export const updatePassword = async (email: string, password: string) => {
-    const user = await prisma.user.update({
-        where: {
-            email
-        },
-        data: {
-            password
-        }
-    })
-    return user ?? null;
+export async function setPasswordResetCode(email: string, otp: number, now: number) {
+    const update = await prisma.user.updateMany({
+        where: { email, OR: [{ otpExpiresAt: null }, { otpExpiresAt: { lte: now + 9 * 60_000 } }] },
+        data: { otp, otpExpiresAt: now + 10 * 60_000 },
+    });
+    return update.count > 0;
+}
+
+export async function updatePassword(email: string, password: string, otp: number) {
+    const update = await prisma.user.updateMany({
+        where: { email, otp, otpExpiresAt: { gt: Date.now() } },
+        data: { password, otp: null, otpExpiresAt: null },
+    });
+    return update.count > 0;
 }
 
 // New functions for Google OAuth
