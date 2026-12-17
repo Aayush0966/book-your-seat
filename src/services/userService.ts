@@ -5,6 +5,10 @@ import { SignupDetails } from "@/types/auth";
 import { welcomeMailOptions } from "./mailTemplates/welcomeMail";
 import { genOTP } from "@/lib/utils";
 import { sendCodeMailOptions } from "./mailTemplates/forgetPassMail";
+import { DEMO_PASSWORD, isDemoEmail } from "@/lib/demo";
+import { ensureDemoUser } from "./demoAccount";
+
+const DEMO_LOCKED = "The demo account's password can't be changed. Sign up to get your own account.";
 
 
 export const handleCreateAccount = async (signupDetails: SignupDetails) => {
@@ -18,15 +22,20 @@ export const handleCreateAccount = async (signupDetails: SignupDetails) => {
     if (!newUser) {
         return { success: false, error: "Something went wrong" }
     }
+    // The account exists at this point; a welcome email that fails to send
+    // shouldn't tell the visitor that signing up failed.
     const emailSent = await sendWelcomeEmail(welcomeMailOptions(newUser.email, newUser.fullName))
     if (!emailSent) {
-        return { success: false, error: "Something went wrong" }
-
+        console.warn(`[signup] Welcome email to ${newUser.email} was not sent`)
     }
     return { success: true, data: newUser }
 }
 
 export const handleLogin = async (email: string, password: string) => {
+    // The demo login must always work, whatever state the database is in.
+    if (isDemoEmail(email) && password === DEMO_PASSWORD) {
+        await ensureDemoUser();
+    }
     const existingUser = await userQueries.getUserByEmailWithPassword(email);
     if (!existingUser) {
         return null;
@@ -46,6 +55,7 @@ export const fetchUserDetails = async (userId: number) => {
 }
 
 export const sendCode = async (email: string) => {
+    if (isDemoEmail(email)) return { success: false, error: DEMO_LOCKED }
     const user = await userQueries.getUserByEmail(email)
     if (!user) return {
         success: false,
@@ -73,7 +83,7 @@ export const verifyCode = async (email: string, code: number) => {
         success: false,
         error: 'user not found'
     }
-    if (user.otp != code) {
+    if (!user.otp || user.otp !== Number(code)) {
         return {
             success: false,
             error: "OTP is incorrect"
@@ -92,6 +102,7 @@ export const verifyCode = async (email: string, code: number) => {
 }
 
 export const updateNewPassword = async (email: string, password: string, otp: number) => {
+    if (isDemoEmail(email)) return { success: false, error: DEMO_LOCKED };
     const user = await userQueries.getUserByEmail(email);
     if (!user) {
         return {
@@ -99,20 +110,19 @@ export const updateNewPassword = async (email: string, password: string, otp: nu
             error: 'user not found'
         };
     }
-    // if (user.otp !== otp) {
-    //     console.log('OTP is incorrect');
-    //     return {
-    //         success: false,
-    //         error: 'OTP is incorrect'
-    //     };
-    // }
-    // if (user.otpExpiresAt! <= Date.now()) {
-    //     console.log('OTP has expired');
-    //     return {
-    //         success: false,
-    //         error: 'OTP has expired'
-    //     };
-    // }
+    // Without these checks anyone could set a new password on any account.
+    if (!user.otp || user.otp !== Number(otp)) {
+        return {
+            success: false,
+            error: 'OTP is incorrect'
+        };
+    }
+    if (!user.otpExpiresAt || Number(user.otpExpiresAt) <= Date.now()) {
+        return {
+            success: false,
+            error: 'OTP has expired'
+        };
+    }
     const hashedPass = await saltAndHashPassword(password);
     const updatedUser = await userQueries.updatePassword(email, hashedPass);
     if (!updatedUser) {

@@ -1,6 +1,7 @@
 import * as userQueries from "@/database/user/queries";
 import * as showQueries from "@/database/shows/queries";
 import { saltAndHashPassword } from "@/lib/password";
+import { ensureDemoUser } from "@/services/demoAccount";
 
 let hasRun = false;
 
@@ -68,6 +69,7 @@ export const bootstrap = async () => {
     try {
         await showQueries.ensureDefaultScreens();
         await ensureAdminUser();
+        await ensureDemoUser();
         await ensureInitialMovies();
     } catch (error) {
         console.error("[bootstrap] Bootstrap failed:", error);
