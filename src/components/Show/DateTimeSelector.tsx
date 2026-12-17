@@ -1,7 +1,8 @@
 'use client'
 import React from 'react';
 import { Calendar, Clock } from 'lucide-react';
-import { cn, formatTime } from '@/lib/utils';
+import { cn } from '@/lib/utils';
+import { cinemaDateParts, formatCinemaTime, nowSec } from '@/lib/cinemaTime';
 import { SeatWithPrice, Show } from '@/types/movie';
 
 interface DateRange {
@@ -46,6 +47,8 @@ const DateTimeSelector: React.FC<DateTimeSelectorProps> = ({
     return totalSeats - bookedSeats;
   };
 
+  const thisYear = cinemaDateParts(nowSec()).year;
+
   const chip = (active: boolean, today?: boolean) =>
     cn(
       'flex min-w-[64px] shrink-0 flex-col items-center rounded-2xl border px-3 py-2.5 transition',
@@ -62,13 +65,23 @@ const DateTimeSelector: React.FC<DateTimeSelectorProps> = ({
           Date
         </h3>
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 hide-scrollbar">
-          {dateRange.map((d) => (
-            <button key={d.date.getTime()} onClick={() => onDateSelect(d.date)} aria-pressed={d.isSelected} className={chip(d.isSelected, d.isToday)}>
-              <span className="text-[11px] font-semibold uppercase opacity-75">{d.isToday ? 'Today' : d.date.toLocaleDateString('en-GB', { weekday: 'short' })}</span>
-              <span className="text-xl font-black leading-tight">{d.date.getDate()}</span>
-              <span className="text-[11px] opacity-75">{d.date.toLocaleDateString('en-GB', { month: 'short' })}</span>
-            </button>
-          ))}
+          {dateRange.map((d) => {
+            const p = cinemaDateParts(Math.floor(d.date.getTime() / 1000));
+            const otherYear = p.year !== thisYear;
+            return (
+              <button
+                key={d.date.getTime()}
+                onClick={() => onDateSelect(d.date)}
+                aria-pressed={d.isSelected}
+                aria-label={`${d.isToday ? 'Today, ' : ''}${p.weekday} ${p.day} ${p.month} ${p.year}`}
+                className={chip(d.isSelected, d.isToday)}
+              >
+                <span className="text-[11px] font-semibold uppercase opacity-75">{d.isToday ? 'Today' : p.weekday}</span>
+                <span className="text-xl font-black leading-tight">{p.day}</span>
+                <span className="text-[11px] opacity-75">{otherYear ? `${p.month} ${p.year}` : p.month}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -101,7 +114,8 @@ const DateTimeSelector: React.FC<DateTimeSelectorProps> = ({
                         : 'border-white/10 bg-white/[0.04] hover:border-white/25',
                   )}
                 >
-                  <span className="block text-lg font-bold">{formatTime(show.showTime)}</span>
+                  <span className="block text-lg font-bold">{formatCinemaTime(show.showTime)}</span>
+                  <span className="block text-xs text-white/45">Hall {show.screen?.screenNumber ?? '–'}</span>
                   <span className={cn('mt-0.5 block text-xs', full ? 'text-[#ff8a7d]' : left / Math.max(total, 1) < 0.2 ? 'text-amber-300' : 'text-white/55')}>
                     {full ? 'Sold out' : left / Math.max(total, 1) < 0.2 ? `Only ${left} seats left` : `${left} seats free`}
                   </span>

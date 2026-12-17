@@ -8,6 +8,10 @@ import AuthShell from './AuthShell';
 const MovieAuth = ({ films = [] }: { films?: FilmArt[] }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLogin, setIsLogin] = useState(true);
+  // Shared by both tabs so switching between them keeps what you typed.
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const shared = { email, setEmail, password, setPassword };
 
   // /auth?mode=signup opens straight on the sign-up form.
   useEffect(() => {
@@ -42,9 +46,9 @@ const MovieAuth = ({ films = [] }: { films?: FilmArt[] }) => {
           transition={{ duration: 0.25, ease: 'easeOut' }}
         >
           {isLogin ? (
-            <SignInForm showPassword={showPassword} setShowPassword={setShowPassword} />
+            <SignInForm {...shared} showPassword={showPassword} setShowPassword={setShowPassword} />
           ) : (
-            <SignupForm setLogin={() => setIsLogin(true)} showPassword={showPassword} setShowPassword={setShowPassword} />
+            <SignupForm {...shared} setLogin={() => setIsLogin(true)} showPassword={showPassword} setShowPassword={setShowPassword} />
           )}
         </motion.div>
       </AnimatePresence>

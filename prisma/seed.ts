@@ -1,5 +1,7 @@
 import { PrismaClient, Prisma } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import { buildDefaultPricing } from '../src/lib/pricing';
+import { cinemaAt, cinemaDayStart } from '../src/lib/cinemaTime';
 
 // Demo seed: screens, a handful of real movies with TMDB artwork, a week of
 // shows on every screen, the README test account and a demo coupon.
@@ -9,6 +11,7 @@ const prisma = new PrismaClient();
 const IMG = 'https://image.tmdb.org/t/p';
 const DAY = 24 * 60 * 60;
 const SHOW_WINDOW_DAYS = 7;
+// Daily showtimes in Nepal time, whatever timezone the seed runs in.
 const DAILY_SHOWS: Array<[number, number]> = [
   [10, 30],
   [14, 0],
@@ -21,22 +24,6 @@ const SCREENS = [
   { screenNumber: 2, type: 'THREED' as const, totalSeats: 80 },
   { screenNumber: 3, type: 'IMAX' as const, totalSeats: 120 },
 ];
-
-// Same shape the TMDB sync writes (see buildPricing in src/services/tmdbService.ts).
-const pricingFor = (screens: { id: number; type: string }[]) =>
-  screens.map((screen) => {
-    const imax = screen.type === 'IMAX';
-    const threeD = screen.type === 'THREED';
-    return {
-      screenId: screen.id,
-      type: screen.type,
-      prices: {
-        platinum: imax ? 600 : threeD ? 400 : 300,
-        gold: imax ? 400 : threeD ? 300 : 200,
-        silver: imax ? 300 : threeD ? 250 : 150,
-      },
-    };
-  });
 
 type SeedMovie = {
   title: string;
@@ -174,21 +161,20 @@ const MOVIES: SeedMovie[] = [
 async function main() {
   console.log('🌱 Seeding demo data...');
 
-  const screens = await Promise.all(
-    SCREENS.map((s) =>
-      prisma.screen.upsert({
+  const screens = [];
+  for (const s of SCREENS) {
+    screens.push(
+      await prisma.screen.upsert({
         where: { screenNumber: s.screenNumber },
         update: { type: s.type, totalSeats: s.totalSeats },
         create: s,
       }),
-    ),
-  );
+    );
+  }
   console.log('✅ Screens:', screens.map((s) => `${s.screenNumber} (${s.type})`).join(', '));
 
-  const pricing = pricingFor(screens) as unknown as Prisma.InputJsonValue;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const todaySec = Math.floor(today.getTime() / 1000);
+  const pricing = buildDefaultPricing(screens) as unknown as Prisma.InputJsonValue;
+  const todaySec = cinemaDayStart(Math.floor(Date.now() / 1000));
 
   for (const m of MOVIES) {
     const startSec = todaySec + (m.releaseInDays ?? 0) * DAY;
@@ -214,12 +200,10 @@ async function main() {
     await prisma.show.deleteMany({ where: { movieId: movie.id, bookings: { none: {} } } });
     const shows = screens.flatMap((screen) =>
       DAILY_SHOWS.map(([h, min]) => {
-        const t = new Date(startSec * 1000);
-        t.setHours(h, min, 0, 0);
         return {
           movieId: movie.id,
           screenId: screen.id,
-          showTime: Math.floor(t.getTime() / 1000),
+          showTime: cinemaAt(startSec, h, min),
           startDate: startSec,
           endDate: startSec + SHOW_WINDOW_DAYS * DAY,
           pricing,

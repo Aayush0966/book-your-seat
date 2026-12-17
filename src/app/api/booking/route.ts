@@ -40,10 +40,8 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: "Cannot book shows in the past" }, { status: 400 });
         }
 
-        const calculatedTotal = bookingDetails.seatsBooked.reduce((total, seat) => total + seat.price, 0);
-        if (Math.abs(calculatedTotal - bookingDetails.totalPrice) > 0.01) {
-            return NextResponse.json({ error: "Total price mismatch" }, { status: 400 });
-        }
+        // Seat prices, the coupon discount and the total are re-checked
+        // against the show's own price list in bookShow.
 
         if (bookingDetails.couponCode && bookingDetails.couponCode.trim().length > 0) {
             const couponCode = bookingDetails.couponCode.trim();

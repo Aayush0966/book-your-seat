@@ -1,4 +1,4 @@
-import { Armchair, Clapperboard, QrCode } from 'lucide-react';
+import { Clapperboard, LayoutGrid, QrCode } from 'lucide-react';
 
 interface HowItWorksProps {
   moviesShowing: number;
@@ -7,8 +7,8 @@ interface HowItWorksProps {
 }
 
 const STEPS = [
-  { icon: Clapperboard, title: 'Pick a film and showtime', body: 'Standard, 3D or IMAX, any day this week.' },
-  { icon: Armchair, title: 'Choose your seats', body: 'Live seat map, with the view from any seat in 3D.' },
+  { icon: Clapperboard, title: 'Pick a film and showtime', body: 'Standard, 3D or IMAX: each format plays in its own hall.' },
+  { icon: LayoutGrid, title: 'Choose your seats', body: 'Live seat map, with the view from any seat in 3D.' },
   { icon: QrCode, title: 'Pay and get your ticket', body: 'eSewa or Khalti, then a QR ticket you can download.' },
 ];
 
@@ -16,8 +16,8 @@ const STEPS = [
 export default function HowItWorks({ moviesShowing, showsToday, screens }: HowItWorksProps) {
   const stats = [
     { value: moviesShowing, label: moviesShowing === 1 ? 'film showing' : 'films showing' },
-    { value: showsToday, label: showsToday === 1 ? 'show today' : 'shows today' },
-    { value: screens, label: screens === 1 ? 'screen' : 'screens, IMAX included' },
+    { value: showsToday, label: showsToday === 1 ? 'show left today' : 'shows left today' },
+    { value: screens, label: screens === 1 ? 'hall' : 'halls: Standard, 3D, IMAX' },
   ];
   return (
     <div className="container mx-auto px-4 md:px-8">

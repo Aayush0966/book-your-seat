@@ -1,5 +1,5 @@
-const CACHE_NAME = 'book-your-seat-v5';
-const STATIC_CACHE_NAME = 'book-your-seat-static-v5';
+const CACHE_NAME = 'book-your-seat-v6';
+const STATIC_CACHE_NAME = 'book-your-seat-static-v6';
 
 // Static assets to cache
 const STATIC_ASSETS = [
@@ -125,8 +125,9 @@ self.addEventListener('fetch', (event) => {
   // Skip service worker requests
   if (url.pathname.includes('sw.js')) return;
 
-  // Skip API auth routes to avoid interference
-  if (url.pathname.startsWith('/api/auth')) return;
+  // API responses are per-user and must always be fresh (bookings, coupons,
+  // sessions): let them go straight to the network, never via the cache.
+  if (url.pathname.startsWith('/api/')) return;
 
   // Handle static assets (highest priority for caching)
   if (url.pathname.startsWith('/_next/static/') || 
@@ -142,27 +143,6 @@ self.addEventListener('fetch', (event) => {
           return await fetchAndCache(request, STATIC_CACHE_NAME);
         } catch (error) {
           console.debug('Static asset fetch error:', error);
-          return fetch(request);
-        }
-      })()
-    );
-    return;
-  }
-
-  // Handle API requests with network-first strategy
-  if (url.pathname.startsWith('/api/')) {
-    event.respondWith(
-      (async () => {
-        try {
-          const response = await fetchAndCache(request, CACHE_NAME);
-          if (response && response.ok) {
-            return response;
-          }
-          // If network fails, try cache
-          const cachedResponse = await caches.match(request);
-          return cachedResponse || fetch(request);
-        } catch (error) {
-          console.debug('API fetch error:', error);
           return fetch(request);
         }
       })()

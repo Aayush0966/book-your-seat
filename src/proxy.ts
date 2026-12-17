@@ -1,11 +1,17 @@
 import { NextRequest, NextResponse } from "next/server"
 import {getToken} from 'next-auth/jwt'
 
-const PUBLIC_PAGES = ['/home', '/show', '/ticket-rate', '/contact']
+// Pages that need a signed-in user. Everything else (the catalogue, movie
+// pages, prices, info pages and the 404 page) is open to visitors.
+const PRIVATE_PAGES = ['/profile', '/booking', '/ticket', '/paymentSuccess', '/paymentFailure']
+// Public API routes (no session needed).
+const PUBLIC_API = ['/api/admin', '/api/auth', '/api/sync-movies', '/api/cleanup-expired-bookings', '/api/contact']
 
 export async function proxy(request: NextRequest) {
   // Skip middleware for service worker and static files
-  if (request.nextUrl.pathname === '/sw.js' || 
+  if (request.nextUrl.pathname === '/sw.js' ||
+      request.nextUrl.pathname === '/sitemap.xml' ||
+      request.nextUrl.pathname === '/robots.txt' ||
       request.nextUrl.pathname.startsWith('/_next/static') ||
       request.nextUrl.pathname.startsWith('/static/') ||
       request.nextUrl.pathname.match(/\.(ico|png|jpg|jpeg|gif|svg|webp|js|css|woff|woff2)$/)) {
@@ -25,10 +31,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (request.nextUrl.pathname.startsWith('/api')) {
-    if (request.nextUrl.pathname.startsWith('/api/admin') ||
-        request.nextUrl.pathname.startsWith('/api/auth') ||
-        request.nextUrl.pathname.startsWith('/api/sync-movies') ||
-        request.nextUrl.pathname.startsWith('/api/cleanup-expired-bookings')) {
+    if (PUBLIC_API.some(p => request.nextUrl.pathname.startsWith(p))) {
       return NextResponse.next()
     }
     if (!token) {
@@ -41,11 +44,10 @@ export async function proxy(request: NextRequest) {
 
   if (!token) {
     const path = request.nextUrl.pathname
-    const isAuthPage = path.startsWith('/auth') || path.startsWith('/api/auth')
-    // Visitors can browse the catalogue, movie pages and prices without an
-    // account; signing in is only needed to book, pay or see tickets.
-    const isPublicPage = PUBLIC_PAGES.some(p => path === p || path.startsWith(p + '/'))
-    if (!isAuthPage && !isPublicPage) {
+    // Visitors can browse without an account; signing in is only needed to
+    // book, pay or see tickets.
+    const isPrivatePage = PRIVATE_PAGES.some(p => path === p || path.startsWith(p + '/'))
+    if (isPrivatePage) {
       const redirectUrl = new URL('/auth', request.url)
       redirectUrl.searchParams.set('callbackUrl', request.url)
       return NextResponse.redirect(redirectUrl)

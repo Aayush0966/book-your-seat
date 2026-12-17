@@ -23,11 +23,13 @@ import {
   X,
 } from 'lucide-react';
 import { useBooking } from '@/context/bookingContext';
-import { cn, formatTime } from '@/lib/utils';
+import { cn } from '@/lib/utils';
+import { formatCinemaDate, formatCinemaTime } from '@/lib/cinemaTime';
+import { formatRs, pricesForShow, TIER_ORDER } from '@/lib/pricing';
 import { formatRuntime, genreList } from '@/lib/movieFormat';
 import { bestSeats, buildHall, SEATS_PER_ROW, type HallSeat } from '@/lib/hallGeometry';
 import type { CameraMode } from '@/lib/theatreScene';
-import type { Movie, Price, SeatWithPrice } from '@/types/movie';
+import type { Movie, SeatWithPrice } from '@/types/movie';
 import SeatMap, { scoreColor, TIER_COLOR, TIER_NAME } from './SeatMap';
 import BookingSteps from './BookingSteps';
 
@@ -40,8 +42,9 @@ const SeatView3D = dynamic(() => import('./SeatView3D'), {
   ),
 });
 
-const TIERS = ['gold', 'platinum', 'silver'] as const;
-const rs = (n: number) => `Rs. ${n.toLocaleString('en-US')}`;
+const TIERS = TIER_ORDER;
+const rs = formatRs;
+const MAX_PARTY = 10;
 
 const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
   const { setStep, selectedShow, selectedSeats, setSelectedSeats, selectedDate } = useBooking();
@@ -51,10 +54,7 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
     () => buildHall(selectedShow?.screen?.totalSeats ?? 0, selectedShow?.screen?.type),
     [selectedShow?.screen?.totalSeats, selectedShow?.screen?.type],
   );
-  const prices = useMemo(() => {
-    if (!selectedShow || !Array.isArray(selectedShow.pricing)) return null;
-    return (selectedShow.pricing as unknown as Price[]).find((p) => p.screenId === selectedShow.screenId)?.prices ?? null;
-  }, [selectedShow]);
+  const prices = useMemo(() => pricesForShow(selectedShow), [selectedShow]);
 
   const booked = useMemo(() => {
     const taken = new Set<string>();
@@ -78,7 +78,8 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
   const [wide, setWide] = useState(false);
   const roomRef = useRef<HTMLElement>(null);
   const [heat, setHeat] = useState(false);
-  const [party, setParty] = useState(2);
+  // How many tickets: seat picks are capped at this, and Continue needs exactly this many.
+  const [party, setParty] = useState(() => Math.min(MAX_PARTY, Math.max(2, selectedSeats.length)));
   const [lookToken, setLookToken] = useState(0);
   const [notice, setNotice] = useState('');
   const eye = hall.seats.find((s) => s.id === eyeId) ?? hall.seats[0];
@@ -114,11 +115,23 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
   const toggle = useCallback(
     (seat: HallSeat) => {
       if (booked.has(seat.id)) return;
-      setSelectedSeats(selected.has(seat.id) ? selectedSeats.filter((id) => id !== seat.id) : [...selectedSeats, seat.id]);
       setEyeId(seat.id);
+      if (selected.has(seat.id)) return setSelectedSeats(selectedSeats.filter((id) => id !== seat.id));
+      if (selectedSeats.length >= party) {
+        setNotice(`You're booking ${party} ${party === 1 ? 'ticket' : 'tickets'}. Remove a seat or add a ticket first.`);
+        return;
+      }
+      setSelectedSeats([...selectedSeats, seat.id]);
     },
-    [booked, selected, selectedSeats, setSelectedSeats],
+    [booked, selected, selectedSeats, setSelectedSeats, party],
   );
+
+  const changeParty = (next: number) => {
+    const n = Math.max(1, Math.min(MAX_PARTY, next));
+    setParty(n);
+    // Fewer tickets than seats picked: drop the most recent picks.
+    if (selectedSeats.length > n) setSelectedSeats(selectedSeats.slice(0, n));
+  };
 
   const open3D = (mode: CameraMode = 'seat') => {
     setOpened3D(true);
@@ -209,9 +222,9 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
   const eyeChosen = selected.has(eye.id);
   const worst = chosen.length ? chosen.reduce((a, b) => (b.view.score < a.view.score ? b : a)) : null;
   const average = chosen.length ? Math.round(chosen.reduce((t, s) => t + s.view.score, 0) / chosen.length) : 0;
-  const dateLabel = selectedDate
-    ? new Date(selectedDate).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
-    : '';
+  const dateLabel = selectedDate ? formatCinemaDate(Math.floor(new Date(selectedDate).getTime() / 1000)) : '';
+  const missing = party - chosen.length;
+  const canContinue = chosen.length > 0 && missing === 0;
 
   const tab = (active: boolean) =>
     cn(
@@ -417,7 +430,7 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-2.5 font-medium">
                 <MapPin className="h-4 w-4 text-[#a8a6b2]" />
-                Hall {selectedShow.screen?.screenNumber ?? ''}
+                {`Hall ${selectedShow.screen?.screenNumber ?? ''} · ${screenLabel}`}
               </span>
               <button onClick={() => setStep('DateBook')} className="text-xs font-medium text-[#ff7182] hover:text-[#ff9aa6]">
                 Change showtime
@@ -427,24 +440,26 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
               <CalendarDays className="h-4 w-4 text-[#a8a6b2]" />
               {dateLabel}
               <Clock className="ml-3 h-4 w-4 text-[#a8a6b2]" />
-              {formatTime(selectedShow.showTime)}
+              {formatCinemaTime(selectedShow.showTime)}
             </span>
           </div>
 
           <div>
             <div className="flex items-center justify-between gap-2">
-              <strong>Your seats ({chosen.length})</strong>
+              <strong className="whitespace-nowrap">
+                Your seats <span className="font-normal text-[#a8a6b2]">{`${chosen.length}/${party}`}</span>
+              </strong>
               <div className="flex items-center rounded-full border border-white/10 text-xs">
-                <button onClick={() => setParty((p) => Math.max(1, p - 1))} className="grid h-8 w-7 place-items-center text-[#bcbac3] hover:text-white" aria-label="Fewer people">
+                <button onClick={() => changeParty(party - 1)} disabled={party <= 1} className="grid h-8 w-7 place-items-center text-[#bcbac3] hover:text-white disabled:opacity-30" aria-label="One ticket fewer">
                   <Minus className="h-3.5 w-3.5" />
                 </button>
-                <span className="w-4 text-center font-semibold" aria-label={`${party} people`}>
-                  {party}
+                <span className="whitespace-nowrap px-1 text-center font-semibold" aria-live="polite">
+                  {`${party} ${party === 1 ? 'ticket' : 'tickets'}`}
                 </span>
-                <button onClick={() => setParty((p) => Math.min(6, p + 1))} className="grid h-8 w-7 place-items-center text-[#bcbac3] hover:text-white" aria-label="More people">
+                <button onClick={() => changeParty(party + 1)} disabled={party >= MAX_PARTY} className="grid h-8 w-7 place-items-center text-[#bcbac3] hover:text-white disabled:opacity-30" aria-label="One ticket more">
                   <Plus className="h-3.5 w-3.5" />
                 </button>
-                <button onClick={findBest} className="flex h-8 items-center gap-1.5 rounded-r-full border-l border-white/10 pl-2.5 pr-3 font-semibold text-white hover:bg-white/5">
+                <button onClick={findBest} className="flex h-8 items-center gap-1.5 whitespace-nowrap rounded-r-full border-l border-white/10 pl-2.5 pr-3 font-semibold text-white hover:bg-white/5">
                   <Sparkles className="h-3.5 w-3.5 text-[#ff6075]" />
                   Best seats
                 </button>
@@ -500,11 +515,11 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
           </div>
           <button
             onClick={() => setStep('Payment')}
-            disabled={!chosen.length}
+            disabled={!canContinue}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-4 font-semibold text-white shadow-lg shadow-primary/25 transition hover:-translate-y-0.5 hover:bg-dark-primary disabled:translate-y-0 disabled:opacity-40"
           >
-            Continue to payment
-            <ArrowRight className="h-4 w-4" />
+            {chosen.length && missing > 0 ? `Pick ${missing} more ${missing === 1 ? 'seat' : 'seats'}` : 'Continue to payment'}
+            {canContinue && <ArrowRight className="h-4 w-4" />}
           </button>
         </aside>
       </div>
@@ -516,8 +531,8 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
             <p className="truncate text-xs text-[#a8a6b2]">{chosen.map((s) => s.label).join(', ')}</p>
             <p className="font-semibold">{rs(total)}</p>
           </div>
-          <button onClick={() => setStep('Payment')} className="flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white">
-            Continue
+          <button onClick={() => setStep('Payment')} disabled={!canContinue} className="flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">
+            {missing > 0 ? `${missing} more` : 'Continue'}
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>

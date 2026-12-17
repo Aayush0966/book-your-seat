@@ -1,12 +1,10 @@
 import Hero from "@/components/Hero";
 import Movies from "@/components/Movies";
-import { ShowProvider } from "@/context/showContext";
 import { fetchHomeMovies } from "@/services/showServices";
 import DemoBanner from "@/components/DemoBanner";
 import HowItWorks from "@/components/HowItWorks";
 import SeatSpotlight from "@/components/SeatSpotlight";
-import Testimonials from "@/components/Testimonials";
-import { Star } from "lucide-react";
+import { cinemaDayStart, onCinemaDay } from "@/lib/cinemaTime";
 import { Metadata } from "next";
 import { after } from "next/server";
 
@@ -87,15 +85,20 @@ export default async function Home() {
     // Continue with empty arrays - the UI will handle the empty state
   }
 
-  // A few live numbers for the "how it works" strip.
-  const now = Math.floor(Date.now() / 1000);
-  const liveShows = activeShows.flatMap((m) => m?.shows ?? []).filter((s) => s.startDate <= now && s.endDate > now);
-  const screens = new Set(liveShows.map((s) => s.screenId)).size;
   const active = activeShows.filter(Boolean) as NonNullable<(typeof activeShows)[number]>[];
+
+  // A few live numbers for the "how it works" strip: showtimes still to come
+  // today (each show row is one daily slot over its run) and the halls in use.
+  const now = Math.floor(Date.now() / 1000);
+  const today = cinemaDayStart(now);
+  const runningToday = active
+    .flatMap((m) => m.shows ?? [])
+    .filter((s) => cinemaDayStart(s.startDate) <= today && today <= cinemaDayStart(s.endDate));
+  const showsToday = runningToday.filter((s) => onCinemaDay(s.showTime, today) > now).length;
+  const screens = new Set(active.flatMap((m) => m.shows ?? []).map((s) => s.screenId)).size;
   const upcoming = upcomingShows.filter(Boolean) as NonNullable<(typeof upcomingShows)[number]>[];
 
   return (
-    <ShowProvider>
       <div className="min-h-screen bg-[#0c0708] text-white">
         <Hero activeShows={active} />
 
@@ -112,22 +115,9 @@ export default async function Home() {
 
         <section className="border-y border-white/5 bg-white/[0.02] py-14 md:py-16" aria-labelledby="how-title">
           <h2 id="how-title" className="sr-only">How booking works</h2>
-          <HowItWorks moviesShowing={active.length} showsToday={liveShows.length} screens={screens} />
+          <HowItWorks moviesShowing={active.length} showsToday={showsToday} screens={screens} />
         </section>
 
-        {/* Testimonials */}
-        <section className="relative overflow-hidden px-4 py-20 md:px-8">
-          <div className="absolute -right-40 -top-40 h-96 w-96 rounded-full bg-primary/10 blur-3xl"></div>
-          <div className="container relative z-10 mx-auto">
-            <div className="mb-2 flex items-center justify-center gap-2">
-              <Star className="h-5 w-5 text-primary" />
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-primary">Audience reviews</h2>
-            </div>
-            <h3 className="mb-12 text-center text-3xl font-black tracking-tight md:text-4xl">What moviegoers say</h3>
-            <Testimonials />
-          </div>
-        </section>
       </div>
-    </ShowProvider>
   );
 }
