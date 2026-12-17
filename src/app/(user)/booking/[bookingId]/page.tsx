@@ -1,6 +1,5 @@
 import BookingPage from "@/components/Booking/BookingPage";
 import { fetchBookingDetails } from "@/services/showServices";
-import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import Link from "next/link";
 import { Metadata } from "next";
 
@@ -42,23 +41,19 @@ const page = async ({ params }: { params: Promise<{ bookingId: string }> }) => {
 
     if (!bookingDetails) {
         return (
-            <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center">
-                <Card className="w-full max-w-md mx-auto text-center">
-                    <CardHeader>
-                        <h2 className="text-2xl font-bold text-gray-900">Booking Not Found</h2>
-                    </CardHeader>
-                    <CardContent>
-                        <p className="text-gray-600 mb-4">
-                            The booking you're looking for doesn't exist or has been removed.
-                        </p>
-                        <Link 
-                            href="/"
-                            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary/90"
-                        >
-                            Return to Home
-                        </Link>
-                    </CardContent>
-                </Card>
+            <div className="grid min-h-screen place-items-center bg-[#0c0708] px-4 pb-16 pt-28 text-white">
+                <div className="w-full max-w-md rounded-3xl border border-white/10 bg-white/[0.04] p-8 text-center">
+                    <h1 className="text-2xl font-bold">Booking not found</h1>
+                    <p className="mb-6 mt-2 text-white/60">
+                        This booking doesn&apos;t exist, or it belongs to another account.
+                    </p>
+                    <Link
+                        href="/profile"
+                        className="inline-flex rounded-full bg-primary px-6 py-3 text-sm font-semibold shadow-lg shadow-primary/30 transition hover:bg-dark-primary"
+                    >
+                        See my bookings
+                    </Link>
+                </div>
             </div>
         );
     }

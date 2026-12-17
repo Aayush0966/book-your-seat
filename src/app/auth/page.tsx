@@ -1,6 +1,10 @@
 import MovieAuth from '@/components/auth/AuthContainer'
 import React from 'react'
 import { Metadata } from 'next'
+import { fetchFilmArt } from '@/services/showServices'
+
+// The films panel only needs to be roughly current.
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "Sign In / Sign Up - Book Your Seat",
@@ -20,10 +24,9 @@ export const metadata: Metadata = {
   },
 };
 
-const page = () => {
-  return (
-    <MovieAuth />
-  )
+const page = async () => {
+  const films = await fetchFilmArt(6)
+  return <MovieAuth films={films} />
 }
 
 export default page

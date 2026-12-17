@@ -1,6 +1,7 @@
 import PaymentProcessor from '@/components/Booking/PaymentProcessor';
 import { PaymentMethod } from '@/types/movie';
 import { Metadata } from 'next';
+import { Suspense } from 'react';
 
 // Force dynamic rendering for payment processing
 export const dynamic = 'force-dynamic';
@@ -35,12 +36,9 @@ const Page = async ({ params }: {
   
   
   return (
-    <div className="flex items-center justify-center min-h-screen bg-gray-50">
-      <div className="p-8 bg-white rounded-lg shadow-md max-w-md w-full">
-        <h2 className="text-2xl font-bold text-red-700 mb-4">Payment Processing</h2>
-        <PaymentProcessor paymentMethod={paymentMethod} />
-      </div>
-    </div>
+    <Suspense fallback={<div className="min-h-screen bg-[#0c0708]" />}>
+      <PaymentProcessor paymentMethod={paymentMethod} />
+    </Suspense>
   );
 };
 
