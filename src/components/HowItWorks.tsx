@@ -8,7 +8,7 @@ interface HowItWorksProps {
 
 const STEPS = [
   { icon: Clapperboard, title: 'Pick a film and showtime', body: 'Standard, 3D or IMAX, any day this week.' },
-  { icon: Armchair, title: 'Choose your seats', body: 'Silver, Gold or Platinum rows on a live seat map.' },
+  { icon: Armchair, title: 'Choose your seats', body: 'Live seat map, with the view from any seat in 3D.' },
   { icon: QrCode, title: 'Pay and get your ticket', body: 'eSewa or Khalti, then a QR ticket you can download.' },
 ];
 
