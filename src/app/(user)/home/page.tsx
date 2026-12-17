@@ -4,6 +4,7 @@ import { ShowProvider } from "@/context/showContext";
 import { fetchHomeMovies } from "@/services/showServices";
 import DemoBanner from "@/components/DemoBanner";
 import HowItWorks from "@/components/HowItWorks";
+import SeatSpotlight from "@/components/SeatSpotlight";
 import Testimonials from "@/components/Testimonials";
 import { Star } from "lucide-react";
 import { Metadata } from "next";
@@ -106,6 +107,8 @@ export default async function Home() {
           <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_top,rgba(231,76,60,0.12),transparent_65%)]" />
           <Movies activeShows={active} upcomingShows={upcoming} />
         </section>
+
+        <SeatSpotlight film={active[0] ? { title: active[0].title, backdropUrl: active[0].backdropUrl } : null} />
 
         <section className="border-y border-white/5 bg-white/[0.02] py-14 md:py-16" aria-labelledby="how-title">
           <h2 id="how-title" className="sr-only">How booking works</h2>
