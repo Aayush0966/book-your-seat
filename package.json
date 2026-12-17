@@ -72,6 +72,7 @@
     "tailwind-merge": "^3.6.0",
     "tailwindcss-animate": "^1.0.7",
     "tesseract.js": "^7.0.0",
+    "three": "^0.187.0",
     "zod": "^4.4.3",
     "zustand": "^5.0.14"
   },
@@ -86,6 +87,7 @@
     "@types/nodemailer": "^8.0.1",
     "@types/react": "^19.1.6",
     "@types/react-dom": "^19.1.6",
+    "@types/three": "^0.187.0",
     "commitizen": "^4.3.2",
     "cypress": "^15.17.0",
     "cz-conventional-changelog": "^3.3.0",

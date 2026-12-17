@@ -39,7 +39,6 @@ const BookingWrapper: React.FC<BookingWrapperProps> = ({ movie }) => {
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         backgroundAttachment: 'fixed',
-        backdropFilter: 'blur(10px)',
       }}
     >
       {renderStep()}
