@@ -97,6 +97,8 @@ export interface Ticket {
 
 export interface BookingDetails extends Booking {
     movieName: string;
+    posterUrl?: string;
+    backdropUrl?: string;
     time: number;
     hallNumber: number;
     tickets: Ticket[];

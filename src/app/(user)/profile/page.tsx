@@ -28,7 +28,7 @@ export const metadata: Metadata = {
 
 const page = async () => {
   const session = await auth();
-  if (!session) redirect('/auth')
+  if (!session) redirect('/auth?callbackUrl=/profile')
   const userId = session?.user?.id;
   if (!userId) {
     throw new Error("User ID is undefined");
@@ -42,7 +42,14 @@ const page = async () => {
   }
   
   if (!userDetails) {
-    return <div>User details not found</div>;
+    return (
+      <div className="grid min-h-[70vh] place-items-center bg-[#0c0708] px-4 pt-24 text-center text-white">
+        <div>
+          <h1 className="text-2xl font-bold">We couldn&apos;t load your account</h1>
+          <p className="mt-2 text-white/60">Please refresh the page, or sign out and back in.</p>
+        </div>
+      </div>
+    );
   }
   return (
     <ProfilePage userDetails={userDetails} />

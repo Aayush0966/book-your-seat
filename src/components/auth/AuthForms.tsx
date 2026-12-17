@@ -1,22 +1,19 @@
+'use client'
 import { useState } from 'react';
-import { motion } from 'framer-motion';
-import { Eye, EyeOff, Mail, Lock, User, Phone, CheckCircle, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, Mail, Lock, User, Phone, Loader2, ArrowRight, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
 import axios, { AxiosError } from 'axios';
-import { verifyUser } from '@/app/auth/actions';
-import { useRouter } from 'next/navigation';
-import { CredentialsType } from '@/types/auth';
 import Link from 'next/link';
-
+import { verifyUser } from '@/app/auth/actions';
+import { CredentialsType } from '@/types/auth';
+import { DEMO_EMAIL, DEMO_PASSWORD } from '@/lib/demo';
+import { Field, primaryButton } from './AuthShell';
 
 interface AuthProps {
   showPassword: boolean;
   setShowPassword: (show: boolean) => void;
-  setLogin? : () => void;
+  setLogin?: () => void;
 }
-
-
-import { DEMO_EMAIL, DEMO_PASSWORD } from '@/lib/demo';
 
 // Where to go after signing in: the page that sent you here, if it is on this site.
 const afterSignIn = () => {
@@ -34,304 +31,188 @@ const afterSignIn = () => {
   return '/home';
 };
 
+const Reveal = ({ shown, toggle }: { shown: boolean; toggle: () => void }) => (
+  <button
+    type="button"
+    onClick={toggle}
+    className="grid h-9 w-9 place-items-center rounded-lg text-white/40 transition hover:bg-white/5 hover:text-white"
+    aria-label={shown ? 'Hide password' : 'Show password'}
+  >
+    {shown ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
+  </button>
+);
+
 const SignInForm = ({ showPassword, setShowPassword }: AuthProps) => {
-  const [loading, setLoading] = useState<false | 'form' | 'demo'>(false)
+  const [loading, setLoading] = useState<false | 'form' | 'demo'>(false);
 
   const signInWith = async (credentials: CredentialsType, mode: 'form' | 'demo') => {
-    setLoading(mode)
+    setLoading(mode);
     const response = await verifyUser(credentials);
     if (response?.error) {
-      setLoading(false)
-      toast.error(response.error)
+      setLoading(false);
+      toast.error(mode === 'demo' ? 'The demo account is unavailable right now. Please try again in a moment.' : response.error);
       return;
     }
-    toast.success(mode === 'demo' ? "Signed in to the demo account" : "Signed in successfully!")
+    toast.success(mode === 'demo' ? 'Signed in to the demo account' : 'Signed in successfully!');
     // Full page load so the new session is picked up everywhere.
-    window.location.href = afterSignIn()
+    window.location.href = afterSignIn();
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const formData = new FormData(e.target as HTMLFormElement);
-    const email = formData.get("email")
-    const password = formData.get("password")
-    await signInWith({email, password} as CredentialsType, 'form');
+    const formData = new FormData(e.currentTarget);
+    await signInWith({ email: formData.get('email'), password: formData.get('password') } as unknown as CredentialsType, 'form');
   };
 
   return (
-    <motion.form
-      className="space-y-6"
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      onSubmit={handleSubmit}
-    >
-      <div className="space-y-4">
-        <div className="relative group">
-          <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5 z-10 group-focus-within:text-purple-400 transition-all duration-200" />
-          <input
-            type="email"
-            name="email"
-            placeholder="Email address"
-            required
-            className="w-full pl-12 pr-4 py-4 bg-white/[0.03] backdrop-blur-xl border border-white/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:bg-white/[0.05] text-white placeholder-gray-500 transition-all duration-200"
-          />
-        </div>
-
-        <div className="relative group">
-          <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5 z-10 group-focus-within:text-purple-400 transition-all duration-200" />
-          <input
-            type={showPassword ? "text" : "password"}
-            placeholder="Password"
-            name="password"
-            required
-            className="w-full pl-12 pr-12 py-4 bg-white/[0.03] backdrop-blur-xl border border-white/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:bg-white/[0.05] text-white placeholder-gray-500 transition-all duration-200"
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-purple-400 focus:outline-none focus:text-purple-400 transition-all duration-200"
-            aria-label={showPassword ? "Hide password" : "Show password"}
-          >
-            {showPassword ? <EyeOff className="w-5 h-5 z-10" /> : <Eye className="w-5 h-5 z-10" />}
-          </button>
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between">
-        <label className="relative flex items-center group cursor-pointer">
-          <input
-            type="checkbox"
-            className="peer sr-only"
-            aria-label="Remember me"
-          />
-          <div className="w-5 h-5 border border-white/20 rounded group-hover:border-purple-500/50 peer-checked:border-purple-500 peer-checked:bg-purple-500 transition-all duration-200 flex items-center justify-center">
-            <CheckCircle className="w-4 h-4 text-white scale-0 peer-checked:scale-100 transition-all duration-200" />
-          </div>
-          <span className="ml-3 text-sm text-gray-400 group-hover:text-gray-300 transition-all duration-200">
-            Remember me
+    <div className="space-y-6">
+      {/* The quickest way in for visitors trying the site. */}
+      <div className="rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/15 via-primary/5 to-transparent p-4">
+        <div className="flex items-start gap-3">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/20 text-primary">
+            <Sparkles className="h-[18px] w-[18px]" />
           </span>
-        </label>
-        <Link
-        href='/auth/forgot-password'
-          type="button"
-          className="text-sm text-purple-400 hover:text-purple-300 focus:outline-none focus:text-purple-300 transition-all duration-200"
-        >
-          Forgot password?
-        </Link>
-      </div>
-
-      <button
-        type="submit"
-        className="relative cursor-pointer w-full group"
-        disabled = {!!loading}
-      >
-        <div className="absolute inset-0 bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded-xl blur-lg opacity-50 group-hover:opacity-75 transition-opacity duration-200" />
-        <div className="relative w-full py-4 bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 rounded-xl text-white font-medium transform hover:translate-y-[-1px] transition-all duration-200">
-          {loading === 'form' ? (
-            <span className="flex items-center justify-center">
-              <Loader2 className="w-5 h-5 mr-2 text-white animate-spin" />
-              Signing In...
-            </span>
-          ) : (
-            'Sign In'
-          )}
+          <div className="min-w-0">
+            <p className="font-semibold">Just looking around?</p>
+            <p className="mt-0.5 text-[13px] leading-relaxed text-white/60">
+              Use the demo account to book a real seat. eSewa and Khalti run in test mode, so no money moves.
+            </p>
+          </div>
         </div>
-      </button>
+        <button
+          type="button"
+          id="demo-login"
+          disabled={!!loading}
+          onClick={() => signInWith({ email: DEMO_EMAIL, password: DEMO_PASSWORD } as CredentialsType, 'demo')}
+          className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-black transition hover:bg-white/90 disabled:opacity-60"
+        >
+          {loading === 'demo' ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          {loading === 'demo' ? 'Opening the demo…' : 'Continue with the demo account'}
+        </button>
+      </div>
 
-      <div className="flex items-center gap-3 text-xs uppercase tracking-wider text-gray-500">
+      <div className="flex items-center gap-3 text-xs uppercase tracking-wider text-white/35">
         <span className="h-px flex-1 bg-white/10" />
-        Just looking around?
+        or sign in with email
         <span className="h-px flex-1 bg-white/10" />
       </div>
-      <button
-        type="button"
-        id="demo-login"
-        disabled={!!loading}
-        onClick={() => signInWith({ email: DEMO_EMAIL, password: DEMO_PASSWORD } as CredentialsType, 'demo')}
-        className="w-full rounded-xl border border-white/15 bg-white/5 py-3.5 font-medium text-white transition-colors hover:bg-white/10 disabled:opacity-60"
-      >
-        {loading === 'demo' ? (
-          <span className="flex items-center justify-center"><Loader2 className="mr-2 h-5 w-5 animate-spin" />Opening the demo…</span>
-        ) : (
-          'Try the demo account'
-        )}
-      </button>
-      <p className="text-center text-xs text-gray-500">
-        Signs you in as {DEMO_EMAIL}. Payments use eSewa and Khalti test mode, so no real money moves.
-      </p>
-    </motion.form>
+
+      <form className="space-y-4" onSubmit={handleSubmit}>
+        <Field label="Email" icon={Mail} type="email" name="email" placeholder="you@example.com" autoComplete="email" required />
+        <div>
+          <Field
+            label="Password"
+            icon={Lock}
+            type={showPassword ? 'text' : 'password'}
+            name="password"
+            placeholder="Your password"
+            autoComplete="current-password"
+            required
+            trailing={<Reveal shown={showPassword} toggle={() => setShowPassword(!showPassword)} />}
+          />
+          <div className="mt-2 text-right">
+            <Link href="/auth/forgot-password" className="text-[13px] font-medium text-primary transition hover:text-[#ff7a6b]">
+              Forgot password?
+            </Link>
+          </div>
+        </div>
+        <button type="submit" className={primaryButton} disabled={!!loading}>
+          {loading === 'form' ? <Loader2 className="h-5 w-5 animate-spin" /> : null}
+          {loading === 'form' ? 'Signing in…' : 'Sign in'}
+          {loading !== 'form' && <ArrowRight className="h-4 w-4" />}
+        </button>
+      </form>
+    </div>
   );
 };
 
 const SignupForm = ({ setLogin, showPassword, setShowPassword }: AuthProps) => {
-  const [confirmPasswordVisible, setConfirmPasswordVisible] = useState<boolean>(false);
-  const [loading, setLoading] = useState<boolean>(false)
+  const [confirmVisible, setConfirmVisible] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [mismatch, setMismatch] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setLoading(true);
-    const formData = new FormData(e.target as HTMLFormElement);
-    const email = formData.get("email");
-    const fullName = formData.get("fullName");
-    const contactNumberValue = formData.get("contactNumber");
-    const contactNumber = parseInt(contactNumberValue as string)
-    const password = formData.get("password");
-    const confirmPassword = formData.get("confirmPassword");
-
-    if (password !== confirmPassword) {
-      toast.error("Password should match Confirm password");
-      setLoading(false);
+    const formData = new FormData(e.currentTarget);
+    const password = formData.get('password');
+    if (password !== formData.get('confirmPassword')) {
+      setMismatch(true);
       return;
     }
-
+    setMismatch(false);
+    setLoading(true);
     try {
-      const signupData = {
-        email,
-        fullName,
+      const response = await axios.post('/api/auth', {
+        email: formData.get('email'),
+        fullName: formData.get('fullName'),
         password,
-        contactNumber
-      };
-     const response = await axios.post("/api/auth", signupData);
+        contactNumber: parseInt(String(formData.get('contactNumber')).replace(/\D/g, ''), 10),
+      });
       if (response.status !== 201) {
-        toast.error("Something went wrong");
-        setLoading(false);
+        toast.error('Something went wrong');
         return;
       }
-      toast.success("Account created successfully");
-      if (setLogin) {
-        setLogin();
-      }
+      toast.success('Account created. Sign in to continue.');
+      setLogin?.();
     } catch (error) {
-      const axiosError = error as AxiosError;
-      const errorMessage = (axiosError?.response?.data as { error: string })?.error;
-      toast.error(`Error: ${errorMessage}`);
+      const message = ((error as AxiosError)?.response?.data as { error?: string })?.error;
+      toast.error(message || 'Could not create the account. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <motion.form
-      className="space-y-6"
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      onSubmit={handleSubmit}
-    >
-      <div className="space-y-4">
-        <div className="relative group">
-          <User className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5 z-10 group-focus-within:text-purple-400 transition-all duration-200" />
-          <input
-            type="text"
-            name="fullName"
-            placeholder="Full name"
-            required
-            className="w-full pl-12 pr-4 py-4 bg-white/[0.03] backdrop-blur-xl border border-white/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:bg-white/[0.05] text-white placeholder-gray-500 transition-all duration-200"
-          />
-        </div>
-
-        <div className="relative group">
-          <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5 z-10 group-focus-within:text-purple-400 transition-all duration-200" />
-          <input
-            type="email"
-            name="email"
-            placeholder="Email address"
-            required
-            className="w-full pl-12 pr-4 py-4 bg-white/[0.03] backdrop-blur-xl border border-white/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:bg-white/[0.05] text-white placeholder-gray-500 transition-all duration-200"
-          />
-        </div>
-
-        <div className="relative group">
-          <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5 z-10 group-focus-within:text-purple-400 transition-all duration-200" />
-          <input
-            type="number"
-            name="contactNumber"
-            placeholder="Contact number"
-            required
-            className="w-full pl-12 pr-4 py-4 bg-white/[0.03] backdrop-blur-xl border border-white/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:bg-white/[0.05] text-white placeholder-gray-500 transition-all duration-200"
-          />
-        </div>
-
-        <div className="relative group">
-          <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5 z-10 group-focus-within:text-purple-400 transition-all duration-200" />
-          <input
-            type={showPassword ? "text" : "password"}
-            name="password"
-            placeholder="Create password"
-            required
-            className="w-full pl-12 pr-12 py-4 bg-white/[0.03] backdrop-blur-xl border border-white/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:bg-white/[0.05] text-white placeholder-gray-500 transition-all duration-200"
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-purple-400 focus:outline-none focus:text-purple-400 transition-all duration-200"
-            aria-label={showPassword ? "Hide password" : "Show password"}
-          >
-            {showPassword ? <EyeOff className="w-5 h-5 z-10" /> : <Eye className="w-5 h-5 z-10" />}
-          </button>
-        </div>
-
-        <div className="relative group">
-          <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5 z-10 group-focus-within:text-purple-400 transition-all duration-200" />
-          <input
-            type={confirmPasswordVisible ? "text" : "password"}
-            name="confirmPassword"
-            placeholder="Confirm password"
-            required
-            className="w-full pl-12 pr-12 py-4 bg-white/[0.03] backdrop-blur-xl border border-white/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:bg-white/[0.05] text-white placeholder-gray-500 transition-all duration-200"
-          />
-          <button
-            type="button"
-            onClick={() => setConfirmPasswordVisible(!confirmPasswordVisible)}
-            className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-purple-400 focus:outline-none focus:text-purple-400 transition-all duration-200"
-            aria-label={confirmPasswordVisible ? "Hide password" : "Show password"}
-          >
-            {confirmPasswordVisible ? <EyeOff className="w-5 h-5 z-10" /> : <Eye className="w-5 h-5 z-10" />}
-          </button>
-        </div>
-      </div>
-
-      <label className="relative flex items-center group cursor-pointer">
-        <input
-          type="checkbox"
-          className="peer sr-only"
+    <form className="space-y-4" onSubmit={handleSubmit}>
+      <Field label="Full name" icon={User} type="text" name="fullName" placeholder="Aayush Sharma" autoComplete="name" required />
+      <Field label="Email" icon={Mail} type="email" name="email" placeholder="you@example.com" autoComplete="email" required />
+      <Field
+        label="Phone number"
+        icon={Phone}
+        type="tel"
+        name="contactNumber"
+        placeholder="98XXXXXXXX"
+        inputMode="numeric"
+        pattern="[0-9 +-]{7,15}"
+        autoComplete="tel"
+        required
+      />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field
+          label="Password"
+          icon={Lock}
+          type={showPassword ? 'text' : 'password'}
+          name="password"
+          placeholder="8+ characters"
+          minLength={8}
+          autoComplete="new-password"
           required
-          aria-label="Accept terms and conditions"
+          trailing={<Reveal shown={showPassword} toggle={() => setShowPassword(!showPassword)} />}
         />
-        <div className="w-5 h-5 border border-white/20 rounded group-hover:border-purple-500/50 peer-checked:border-purple-500 peer-checked:bg-purple-500 transition-all duration-200 flex items-center justify-center">
-          <CheckCircle className="w-4 h-4 text-white scale-0 peer-checked:scale-100 transition-all duration-200" />
-        </div>
-        <span className="ml-3 text-sm text-gray-400 group-hover:text-gray-300 transition-all duration-200">
-          I agree to the{' '}
-          <button
-            type="button"
-            className="text-purple-400 hover:text-purple-300 focus:outline-none focus:text-purple-300 transition-all duration-200"
-          >
-            Terms & Conditions
-          </button>
-        </span>
+        <Field
+          label="Confirm"
+          icon={Lock}
+          type={confirmVisible ? 'text' : 'password'}
+          name="confirmPassword"
+          placeholder="Again"
+          autoComplete="new-password"
+          required
+          error={mismatch ? "Passwords don't match" : undefined}
+          onChange={() => mismatch && setMismatch(false)}
+          trailing={<Reveal shown={confirmVisible} toggle={() => setConfirmVisible(!confirmVisible)} />}
+        />
+      </div>
+      <label className="flex cursor-pointer items-start gap-3 pt-1 text-[13px] text-white/60">
+        <input type="checkbox" required className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[#e74c3c]" />
+        I agree to the terms of use and to receive booking emails.
       </label>
-
-      <button
-        type="submit"
-        className="relative w-full group"
-        disabled={loading}
-      >
-        <div className="absolute inset-0 bg-gradient-to-r from-purple-500 to-fuchsia-500 rounded-xl blur-lg opacity-50 group-hover:opacity-75 transition-opacity duration-200" />
-        <div className="relative w-full py-4 bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 rounded-xl text-white font-medium transform hover:translate-y-[-1px] transition-all duration-200">
-          {loading ? (
-            <span className="flex items-center justify-center">
-              <Loader2 className="w-5 h-5 mr-2 text-white animate-spin" />
-              Creating...
-            </span>
-          ) : (
-            'Create Account'
-          )}
-        </div>
+      <button type="submit" className={primaryButton} disabled={loading}>
+        {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : null}
+        {loading ? 'Creating your account…' : 'Create account'}
+        {!loading && <ArrowRight className="h-4 w-4" />}
       </button>
-    </motion.form>
+    </form>
   );
 };
 
-export {SignInForm, SignupForm}
+export { SignInForm, SignupForm };

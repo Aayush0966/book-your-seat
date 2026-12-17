@@ -301,7 +301,9 @@ export const fetchBookingWithShowById = async(bookingId: string) => {
         movieName: booking.show.movie.title,
         time: booking.show.showTime,
         hallNumber: booking.show.screenId,
-        date: booking.show.startDate
+        date: booking.show.startDate,
+        posterUrl: booking.show.movie.posterUrl,
+        backdropUrl: booking.show.movie.backdropUrl
     };
     return bookingDetails;
 }
