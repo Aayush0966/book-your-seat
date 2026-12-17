@@ -5,8 +5,9 @@ import { Loader2, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { verifyUser } from '@/app/auth/actions';
 import { CredentialsType } from '@/types/auth';
+import { DEMO_EMAIL, DEMO_PASSWORD } from '@/lib/demo';
 
-const DEMO = { email: 'test@gmail.com', password: 'test123' };
+const DEMO = { email: DEMO_EMAIL, password: DEMO_PASSWORD };
 
 /** Shown to signed-out visitors: one click into a working demo account. */
 export default function DemoBanner() {

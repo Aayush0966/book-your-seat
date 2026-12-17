@@ -118,7 +118,8 @@ const ForgotPassword = ({data}: {data: { code: string | null, email: string | nu
             });
             if (response.status === 200) {
                 toast.success(response.data.message);
-                setToken(response.data.resetToken); // Store the reset token for the next step
+                // The server checks the same code again when the new password is set.
+                setToken(String(values.otp));
                 setStep('password');
             } else {
                 toast.error(response.data.error);

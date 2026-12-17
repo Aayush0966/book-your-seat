@@ -16,9 +16,7 @@ interface AuthProps {
 }
 
 
-// The public demo account (also listed in the README).
-export const DEMO_EMAIL = 'test@gmail.com';
-export const DEMO_PASSWORD = 'test123';
+import { DEMO_EMAIL, DEMO_PASSWORD } from '@/lib/demo';
 
 // Where to go after signing in: the page that sent you here, if it is on this site.
 const afterSignIn = () => {
