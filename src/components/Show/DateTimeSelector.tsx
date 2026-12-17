@@ -1,9 +1,7 @@
 'use client'
 import React from 'react';
-import { Card, CardContent } from '@/components/ui/card';
 import { Calendar, Clock } from 'lucide-react';
 import { cn, formatTime } from '@/lib/utils';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { SeatWithPrice, Show } from '@/types/movie';
 
 interface DateRange {
@@ -48,115 +46,75 @@ const DateTimeSelector: React.FC<DateTimeSelectorProps> = ({
     return totalSeats - bookedSeats;
   };
 
-  const formatDateDisplay = (date: Date) => ({
-    dayName: date.toLocaleString('default', { weekday: 'short' }),
-    month: date.toLocaleString('default', { month: 'short' }),
-    day: date.getDate()
-  });
+  const chip = (active: boolean, today?: boolean) =>
+    cn(
+      'flex min-w-[64px] shrink-0 flex-col items-center rounded-2xl border px-3 py-2.5 transition',
+      active
+        ? 'border-primary bg-primary text-white shadow-lg shadow-primary/25'
+        : cn('bg-white/[0.04] text-white/80 hover:border-white/25 hover:text-white', today ? 'border-primary/40' : 'border-white/10'),
+    );
 
   return (
-    <div className="w-full space-y-3 sm:space-y-4 md:space-y-6">
-      <Card className="bg-white/50 backdrop-blur-sm border-none shadow-lg">
-        <CardContent className="p-3 sm:p-4 md:p-6">
-          <div className="flex items-center gap-2 mb-2 sm:mb-3 md:mb-4">
-            <Calendar className="w-3 h-3 sm:w-4 sm:h-4 md:w-5 md:h-5 text-primary flex-shrink-0" />
-            <h3 className="text-sm sm:text-base md:text-lg font-semibold">Select Date</h3>
-          </div>
-          <div className="w-full overflow-x-auto">
-            <div className="flex gap-1.5 sm:gap-2 md:gap-3 pb-2 min-w-max">
-              {dateRange.map((date, index) => {
-                const { dayName, month, day } = formatDateDisplay(date.date);
-                return (
-                  <button
-                    key={index}
-                    onClick={() => onDateSelect(date.date)}
-                    className={cn(
-                      "flex-shrink-0 p-1.5 sm:p-2 md:p-3 rounded-md sm:rounded-lg md:rounded-xl transition-all duration-200",
-                      "border-2 focus:outline-none focus:ring-2 focus:ring-primary/50",
-                      "hover:scale-105 active:scale-95 touch-manipulation",
-                      date.isSelected
-                        ? "bg-primary text-white border-primary shadow-lg"
-                        : date.isToday
-                        ? "bg-white/70 border-primary/50 shadow-md"
-                        : "bg-white/50 backdrop-blur-sm border-transparent hover:border-primary/30"
-                    )}
-                  >
-                    <div className="flex flex-col items-center min-w-[50px] sm:min-w-[60px] md:min-w-[70px]">
-                      <span className="text-xs font-medium truncate">{dayName}</span>
-                      <span className="text-base sm:text-lg md:text-xl font-bold my-0.5 sm:my-1">{day}</span>
-                      <span className="text-xs font-medium truncate">{month}</span>
-                      {date.isToday && (
-                        <span className="text-[9px] sm:text-[10px] mt-0.5 sm:mt-1 font-medium px-1 sm:px-1.5 md:px-2 py-0.5 rounded-full bg-primary/20 truncate">
-                          TODAY
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          {/* Mobile scroll hint */}
-          <div className="sm:hidden mt-2 text-center">
-            <p className="text-xs text-gray-500 animate-pulse">← Scroll to see more dates →</p>
-          </div>
-        </CardContent>
-      </Card>
+    <>
+      <div className="mt-7">
+        <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white/45">
+          <Calendar className="h-3.5 w-3.5" />
+          Date
+        </h3>
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 hide-scrollbar">
+          {dateRange.map((d) => (
+            <button key={d.date.getTime()} onClick={() => onDateSelect(d.date)} aria-pressed={d.isSelected} className={chip(d.isSelected, d.isToday)}>
+              <span className="text-[11px] font-semibold uppercase opacity-75">{d.isToday ? 'Today' : d.date.toLocaleDateString('en-GB', { weekday: 'short' })}</span>
+              <span className="text-xl font-black leading-tight">{d.date.getDate()}</span>
+              <span className="text-[11px] opacity-75">{d.date.toLocaleDateString('en-GB', { month: 'short' })}</span>
+            </button>
+          ))}
+        </div>
+      </div>
 
-      <Card className="bg-white/50 backdrop-blur-sm border-none shadow-lg">
-        <CardContent className="p-3 sm:p-4 md:p-6">
-          <div className="flex items-center gap-2 mb-2 sm:mb-3 md:mb-4">
-            <Clock className="w-3 h-3 sm:w-4 sm:h-4 md:w-5 md:h-5 text-primary flex-shrink-0" />
-            <h3 className="text-sm sm:text-base md:text-lg font-semibold">Select Time</h3>
+      <div className="mt-7">
+        <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white/45">
+          <Clock className="h-3.5 w-3.5" />
+          Time
+        </h3>
+        {!selectedDate ? (
+          <p className="text-sm text-white/50">Pick a date to see showtimes.</p>
+        ) : (
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+            {availableShows.map((show) => {
+              const left = calculateAvailableSeats(show);
+              const total = show.screen?.totalSeats || 0;
+              const full = left === 0;
+              const active = selectedTime === show.showTime;
+              return (
+                <button
+                  key={show.id}
+                  onClick={() => !full && onTimeSelect(show.showTime)}
+                  disabled={full}
+                  aria-pressed={active}
+                  className={cn(
+                    'rounded-2xl border p-3.5 text-left transition',
+                    full
+                      ? 'cursor-not-allowed border-white/5 bg-white/[0.02] opacity-50'
+                      : active
+                        ? 'border-primary bg-primary/15 ring-1 ring-primary'
+                        : 'border-white/10 bg-white/[0.04] hover:border-white/25',
+                  )}
+                >
+                  <span className="block text-lg font-bold">{formatTime(show.showTime)}</span>
+                  <span className={cn('mt-0.5 block text-xs', full ? 'text-[#ff8a7d]' : left / Math.max(total, 1) < 0.2 ? 'text-amber-300' : 'text-white/55')}>
+                    {full ? 'Sold out' : left / Math.max(total, 1) < 0.2 ? `Only ${left} seats left` : `${left} seats free`}
+                  </span>
+                  <span className="mt-2 block h-1 overflow-hidden rounded-full bg-white/10">
+                    <span className="block h-full rounded-full bg-primary/80" style={{ width: `${total ? 100 - (left / total) * 100 : 0}%` }} />
+                  </span>
+                </button>
+              );
+            })}
           </div>
-          {availableShows.length > 0 && (
-            <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3">
-              {availableShows.map((show) => {
-                const availableSeats = calculateAvailableSeats(show);
-                const isFullyBooked = availableSeats === 0;
-                
-                return (
-                  <button
-                    key={show.id}
-                    onClick={() => !isFullyBooked && onTimeSelect(show.showTime)}
-                    disabled={isFullyBooked}
-                    className={cn(
-                      "p-2 sm:p-3 md:p-4 rounded-md sm:rounded-lg md:rounded-xl ring-1 ring-gray-500 transition-all duration-200",
-                      "border-2 focus:outline-none focus:ring-2 focus:ring-primary/50 min-w-0",
-                      "active:scale-95 touch-manipulation",
-                      isFullyBooked
-                        ? "opacity-50 cursor-not-allowed bg-gray-100 border-gray-300"
-                        : selectedTime === show.showTime
-                        ? "bg-primary text-white border-primary shadow-lg hover:scale-105"
-                        : "bg-white/50 backdrop-blur-sm border-transparent hover:border-primary/30 hover:scale-105"
-                    )}
-                  >
-                    <div className="text-center">
-                      <span className="block font-medium text-sm sm:text-base md:text-lg truncate">
-                        {formatTime(show.showTime)}
-                      </span>
-                      <span className={cn(
-                        "block text-xs sm:text-sm mt-0.5 sm:mt-1 md:mt-2 opacity-75 truncate",
-                        isFullyBooked ? "text-red-600 font-medium" : ""
-                      )}>
-                        {isFullyBooked ? "Fully Booked" : `${availableSeats} seats`}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          {!selectedDate && (
-            <Alert className="bg-blue-50/50 backdrop-blur-sm border-blue-200">
-              <AlertDescription className="text-blue-700 text-xs sm:text-sm break-words">
-                Please select a date to view available show times.
-              </AlertDescription>
-            </Alert>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+        )}
+      </div>
+    </>
   );
 };
 

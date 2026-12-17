@@ -130,3 +130,8 @@ body {
   .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
 }
+
+@keyframes spotlight-progress {
+  from { width: 0; }
+  to { width: 100%; }
+}

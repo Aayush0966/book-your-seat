@@ -1,288 +1,179 @@
 'use client'
-import React, { useRef, useState, useEffect } from 'react';
-import { BookingDetails } from '@/types/movie';
-import { Calendar, MapPin, Ticket, CreditCard, Download, Check, Clock, Share2, ChevronDown, AlertTriangle, X, Tag } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { formatDate, formatTime, isBookingExpired } from '@/lib/utils';
-import QRCode from '../ui/QRCode';
-import { useReactToPrint } from 'react-to-print';
+import React, { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
-import {
-  Alert,
-  AlertDescription,
-} from "@/components/ui/alert";
 import axios from 'axios';
+import { useReactToPrint } from 'react-to-print';
+import { AlertTriangle, CalendarDays, Check, ChevronRight, Clock, Download, MapPin, Tag, Ticket, X } from 'lucide-react';
+import { BookingDetails, BookingStatus } from '@/types/movie';
+import { cn, formatDate, formatTime, isBookingExpired } from '@/lib/utils';
+import QRCode from '../ui/QRCode';
+
+const STATUS: Record<BookingStatus, { label: string; note: string; badge: string; icon: React.ElementType }> = {
+  CONFIRMED: { label: 'Confirmed', note: 'Show this QR code at the counter. Please arrive 30 minutes early.', badge: 'border-emerald-400/30 bg-emerald-400/15 text-emerald-300', icon: Check },
+  PENDING: { label: 'Awaiting payment', note: "We're waiting for your payment to be confirmed. Unpaid bookings are released after 30 minutes.", badge: 'border-amber-400/30 bg-amber-400/15 text-amber-300', icon: AlertTriangle },
+  CANCELLED: { label: 'Cancelled', note: 'This booking was cancelled and its seats released. Contact us if you think this is a mistake.', badge: 'border-white/15 bg-white/10 text-white/70', icon: X },
+};
+
+const npr = (n: number) => `Rs. ${n.toLocaleString('en-US')}`;
 
 const BookingPage = ({ bookingDetails }: { bookingDetails: BookingDetails }) => {
   const bookingRef = useRef<HTMLDivElement>(null);
-  const [showShareAlert, setShowShareAlert] = useState(false);
-  const [isTicketsExpanded, setIsTicketsExpanded] = useState(true);
-  const [ticketsSubtotal, setTicketsSubtotal] = useState(0);
-  const [discountAmount, setDiscountAmount] = useState(0);
-  const [discountPercentage, setDiscountPercentage] = useState(0);
-  const [currentBookingStatus, setCurrentBookingStatus] = useState(bookingDetails.bookingStatus);
-  const [showExpirationAlert, setShowExpirationAlert] = useState(false);
-  
-  // Calculate subtotal and discount on component mount
-  useEffect(() => {
-    const subtotal = bookingDetails.tickets.reduce((sum, ticket) => sum + ticket.price, 0);
-    const discount = subtotal - bookingDetails.totalPrice;
-    const percentage = subtotal > 0 ? Math.round((discount / subtotal) * 100) : 0;
-    
-    setTicketsSubtotal(subtotal);
-    setDiscountAmount(discount);
-    setDiscountPercentage(percentage);
-  }, [bookingDetails]);
+  const [status, setStatus] = useState<BookingStatus>(bookingDetails.bookingStatus || 'CONFIRMED');
+  const [expiredNotice, setExpiredNotice] = useState(false);
 
-  // Check for expired bookings when component mounts
-  useEffect(() => {
-    const checkExpiredBookings = async () => {
-      try {
-        // Check if this booking was originally pending and might have expired
-        const originalStatus = bookingDetails.bookingStatus;
-        
-        if (isBookingExpired(bookingDetails.bookingDate, originalStatus)) {
-          // This booking should be expired, trigger cleanup
-          await axios.post('/api/cleanup-expired-bookings');
-          setCurrentBookingStatus('CANCELLED');
-          setShowExpirationAlert(true);
-          
-          // Hide the alert after 10 seconds
-          setTimeout(() => setShowExpirationAlert(false), 10000);
-        }
-      } catch (error) {
-        console.error('Error checking expired bookings:', error);
-      }
-    };
+  const subtotal = bookingDetails.tickets.reduce((sum, t) => sum + t.price, 0);
+  const discount = Math.max(0, subtotal - bookingDetails.totalPrice);
+  const discountPct = subtotal > 0 ? Math.round((discount / subtotal) * 100) : 0;
 
-    checkExpiredBookings();
-  }, [bookingDetails.bookingStatus, bookingDetails.bookingDate]);
-  
+  // A pending booking older than 30 minutes is released: tidy it up and say so.
+  useEffect(() => {
+    if (!isBookingExpired(bookingDetails.bookingDate, bookingDetails.bookingStatus)) return;
+    axios
+      .post('/api/cleanup-expired-bookings')
+      .then(() => {
+        setStatus('CANCELLED');
+        setExpiredNotice(true);
+      })
+      .catch((error) => console.error('Error checking expired bookings:', error));
+  }, [bookingDetails.bookingDate, bookingDetails.bookingStatus]);
+
   const handleDownload = useReactToPrint({
     contentRef: bookingRef,
-    documentTitle: 'Movie Ticket',
-    pageStyle: `
-      @page { 
-        size: A4;
-        margin: 10mm;
-      }
-      @media print {
-        body {
-          -webkit-print-color-adjust: exact;
-          print-color-adjust: exact;
-        }
-      }
-    `
+    documentTitle: `${bookingDetails.movieName} tickets`,
+    pageStyle: `@page { size: A4; margin: 10mm; } @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #0c0708; } }`,
   });
 
-  // Status configuration for different booking statuses
-  const statusConfig = {
-    PENDING: {
-      color: 'yellow',
-      buttonColor: 'yellow-600',
-      hoverButtonColor: 'yellow-700',
-      icon: <AlertTriangle className="w-5 h-5 text-yellow-600 dark:text-yellow-400" />,
-      text: 'Pending',
-      description: 'Your booking is being processed',
-      headerBg: 'bg-yellow-100 dark:bg-yellow-900'
-    },
-    CONFIRMED: {
-      color: 'green',
-      buttonColor: 'green-600',
-      hoverButtonColor: 'green-700',
-      icon: <Check className="w-5 h-5 text-green-600 dark:text-green-400" />,
-      text: 'Confirmed',
-      description: 'Your booking is confirmed',
-      headerBg: 'bg-green-100 dark:bg-green-900'
-    },
-    CANCELLED: {
-      color: 'red',
-      buttonColor: 'red-600',
-      hoverButtonColor: 'red-700',
-      icon: <X className="w-5 h-5 text-red-600 dark:text-red-400" />,
-      text: 'Cancelled',
-      description: 'This booking has been cancelled',
-      headerBg: 'bg-red-100 dark:bg-red-900'
-    }
-  };
+  const s = STATUS[status];
+  const cancelled = status === 'CANCELLED';
+  const facts = [
+    { icon: CalendarDays, label: 'Date', value: formatDate(bookingDetails.showDate) },
+    { icon: Clock, label: 'Time', value: formatTime(bookingDetails.time) },
+    { icon: MapPin, label: 'Hall', value: `Hall ${bookingDetails.hallNumber}` },
+    { icon: Ticket, label: 'Seats', value: bookingDetails.tickets.map((t) => t.seatNumber).join(', ') },
+  ];
 
-  const status = currentBookingStatus || 'CONFIRMED';
-  const currentStatus = statusConfig[status as keyof typeof statusConfig];
- 
   return (
-    <div className="min-h-screen mt-16 sm:mt-20 flex flex-col items-center justify-center w-full bg-gradient-to-b from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 p-3 sm:p-4">
-      {showShareAlert && (
-        <Alert className="fixed top-4 right-4 w-auto max-w-xs sm:max-w-sm bg-white dark:bg-gray-800 shadow-lg print:hidden z-50">
-          <AlertDescription className="text-sm">
-            Booking details copied to clipboard!
-          </AlertDescription>
-        </Alert>
-      )}
-      {showExpirationAlert && (
-        <Alert className="fixed top-4 left-4 w-auto max-w-xs sm:max-w-md bg-red-50 dark:bg-red-900/50 border-red-200 dark:border-red-800 shadow-lg print:hidden z-50">
-          <AlertTriangle className="h-4 w-4 text-red-600 dark:text-red-400" />
-          <AlertDescription className="text-red-800 dark:text-red-200 text-sm">
-            This booking has been automatically cancelled because payment was not completed within 30 minutes.
-          </AlertDescription>
-        </Alert>
-      )}
-      <div className="max-w-3xl w-full space-y-2 sm:space-y-3">
-        <div className="flex gap-2 print:hidden mb-2">
-          <Button
+    <div className="relative min-h-screen overflow-hidden bg-[#0c0708] px-4 pb-20 pt-28 text-white md:pt-32">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_at_top,rgba(231,76,60,0.14),transparent_65%)]" />
+      <div className="relative mx-auto max-w-3xl">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
+          <Link href="/profile" className="text-sm text-white/55 transition hover:text-white">
+            ← My bookings
+          </Link>
+          <button
             onClick={() => handleDownload()}
-            className={`flex-1 bg-${currentStatus.buttonColor} hover:bg-${currentStatus.hoverButtonColor} text-white flex items-center justify-center space-x-2 px-3 sm:px-4 py-2 rounded-md transition-all duration-200 hover:shadow-lg text-sm sm:text-base ${status === 'CANCELLED' ? 'opacity-50 cursor-not-allowed' : ''}`}
-            disabled={status === 'CANCELLED'}
+            disabled={cancelled}
+            className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm font-semibold transition hover:bg-white/10 disabled:opacity-40"
           >
-            <Download className="w-4 h-4" />
-            <span className="hidden sm:inline">Download PDF</span>
-            <span className="sm:hidden">Download</span>
-          </Button>
+            <Download className="h-4 w-4" />
+            Download PDF
+          </button>
         </div>
-        <div 
-          ref={bookingRef} 
-          className={`bg-white dark:bg-gray-800 rounded-lg shadow-lg p-3 sm:p-4 space-y-3 sm:space-y-4 transition-all duration-200 hover:shadow-xl ${status === 'CANCELLED' ? 'opacity-80' : ''}`}
-        >
-          <div className="text-center border-b border-gray-200 dark:border-gray-700 pb-3">
-            <div className={`inline-flex items-center justify-center ${currentStatus.headerBg} rounded-full p-1 mb-2`}>
-              {currentStatus.icon}
-            </div>
-            <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100 mb-1">{bookingDetails.movieName}</h2>
-            <div className="flex flex-col sm:flex-row items-center justify-center space-y-1 sm:space-y-0 sm:space-x-2">
-              <span className={`px-2 py-0.5 bg-${currentStatus.color}-100 dark:bg-${currentStatus.color}-900/50 text-${currentStatus.color}-700 dark:text-${currentStatus.color}-400 rounded-full text-sm font-medium`}>
-                {currentStatus.text}
-              </span>
-              <span className="px-2 py-0.5 bg-gray-100 dark:bg-gray-700 rounded-full text-sm text-gray-600 dark:text-gray-300">
-                Booking #{bookingDetails.id}
-              </span>
-            </div>
-            {status !== 'CONFIRMED' && (
-              <p className={`mt-2 text-sm text-${currentStatus.color}-600 dark:text-${currentStatus.color}-400`}>
-                {currentStatus.description}
-              </p>
-            )}
+
+        {expiredNotice && (
+          <div className="mb-4 flex items-start gap-3 rounded-2xl border border-primary/30 bg-primary/10 p-4 text-sm print:hidden" role="alert">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+            This booking was cancelled because payment wasn&apos;t completed within 30 minutes.
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 py-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg px-3">
-            <div className="text-center">
-              <div className="flex flex-col items-center text-gray-600 dark:text-gray-300">
-                <Calendar className="w-4 h-4 sm:w-5 sm:h-5 mb-1" />
-                <span className="font-medium text-sm sm:text-base">Date</span>
-                <p className="mt-0.5 text-sm sm:text-base">{formatDate(bookingDetails.showDate)}</p>
-              </div>
-            </div>
-            <div className="text-center">
-              <div className="flex flex-col items-center text-gray-600 dark:text-gray-300">
-                <Clock className="w-4 h-4 sm:w-5 sm:h-5 mb-1" />
-                <span className="font-medium text-sm sm:text-base">Time</span>
-                <p className="mt-0.5 text-sm sm:text-base">{formatTime(bookingDetails.time)}</p>
-              </div>
-            </div>
-            <div className="text-center">
-              <div className="flex flex-col items-center text-gray-600 dark:text-gray-300">
-                <MapPin className="w-4 h-4 sm:w-5 sm:h-5 mb-1" />
-                <span className="font-medium text-sm sm:text-base">Venue</span>
-                <p className="mt-0.5 text-sm sm:text-base">Hall {bookingDetails.hallNumber}</p>
-              </div>
-            </div>
-          </div>
-          <div className="py-2">
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-base sm:text-lg font-semibold">Tickets</h3>
-              <button 
-                onClick={() => setIsTicketsExpanded(!isTicketsExpanded)}
-                className="print:hidden p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
-              >
-                <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${isTicketsExpanded ? 'transform rotate-180' : ''}`} />
-              </button>
-            </div>
-            
-            {isTicketsExpanded && (
-              <div className="space-y-2">
-                {bookingDetails.tickets.map((ticket) => (
-                  <Link 
-                    href={`/ticket/${ticket.ticketId}`} 
-                    key={ticket.ticketId} 
-                    className={`flex flex-col sm:flex-row sm:justify-between sm:items-center p-2 sm:p-3 border border-gray-100 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors duration-200 space-y-1 sm:space-y-0 ${status === 'CANCELLED' ? 'pointer-events-none' : ''}`}
-                  >
-                    <div>
-                      <p className="font-medium text-sm sm:text-base">{ticket.seatCategory} - Seat {ticket.seatNumber}</p>
-                      <p className="text-xs text-gray-500">ID: {ticket.ticketId.slice(-6)}</p>
-                    </div>
-                    <p className="font-semibold text-sm sm:text-base self-start sm:self-auto">NPR {ticket.price.toLocaleString()}</p>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
-          {status !== 'CANCELLED' && (
-            <div className="flex justify-center py-3">
-              <div className="bg-gray-50 dark:bg-gray-700/50 p-2 sm:p-3 rounded-lg">
-                {bookingDetails.id && <QRCode Id={bookingDetails.id} />}
-              </div>
-            </div>
-          )}
-          <div className="border-t border-gray-200 dark:border-gray-700 pt-3 space-y-2 sm:space-y-3">
-            {/* Subtotal section */}
-            <div className="flex justify-between items-center p-2">
-              <span className="text-gray-600 dark:text-gray-300 text-sm sm:text-base">Subtotal</span>
-              <span className="font-medium text-sm sm:text-base">NPR {ticketsSubtotal.toLocaleString()}</span>
-            </div>
-            
-            {/* Discount section - only show if there is a discount */}
-            {discountAmount > 0 && (
-              <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center p-2 sm:p-3 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg space-y-1 sm:space-y-0">
-                <div className="flex items-center">
-                  <Tag className="w-4 h-4 text-indigo-600 dark:text-indigo-400 mr-2" />
-                  <span className="font-medium text-indigo-600 dark:text-indigo-400 text-sm sm:text-base">
-                    Discount Applied {discountPercentage > 0 && `(${discountPercentage}%)`}
-                  </span>
+        )}
+
+        <div ref={bookingRef} className={cn('overflow-hidden rounded-3xl border border-white/10 bg-[#15151b]', cancelled && 'opacity-80')}>
+          {/* Film header */}
+          <div className="relative">
+            {bookingDetails.backdropUrl && <Image src={bookingDetails.backdropUrl} alt="" fill sizes="768px" className="object-cover" />}
+            <div className="absolute inset-0 bg-gradient-to-r from-[#15151b] via-[#15151b]/85 to-[#15151b]/40" />
+            <div className="relative flex gap-5 p-6 md:p-8">
+              {bookingDetails.posterUrl && (
+                <div className="relative hidden h-36 w-24 shrink-0 overflow-hidden rounded-lg shadow-xl sm:block">
+                  <Image src={bookingDetails.posterUrl} alt="" fill sizes="96px" className="object-cover" />
                 </div>
-                <span className="font-medium text-indigo-600 dark:text-indigo-400 text-sm sm:text-base self-start sm:self-auto">
-                  - NPR {discountAmount.toLocaleString()}
+              )}
+              <div className="min-w-0 self-end">
+                <span className={cn('inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold', s.badge)}>
+                  <s.icon className="h-3.5 w-3.5" />
+                  {s.label}
                 </span>
+                <h1 className="mt-3 text-3xl font-black tracking-tight md:text-4xl">{bookingDetails.movieName}</h1>
+                <p className="mt-1 text-sm text-white/55">Booking {bookingDetails.id}</p>
               </div>
-            )}
-            
-            {/* Total section */}
-            <div className={`flex flex-col sm:flex-row sm:justify-between sm:items-center bg-${currentStatus.color}-50 dark:bg-${currentStatus.color}-900/30 p-3 rounded-lg space-y-1 sm:space-y-0`}>
-              <div className="flex items-center">
-                <CreditCard className={`w-4 h-4 sm:w-5 sm:h-5 text-${currentStatus.color}-600 dark:text-${currentStatus.color}-400 mr-2`} />
-                <span className="font-medium text-sm sm:text-base">Total Amount Paid</span>
-              </div>
-              <span className={`text-lg sm:text-xl font-bold text-${currentStatus.color}-600 dark:text-${currentStatus.color}-400 self-start sm:self-auto`}>
-                NPR {bookingDetails.totalPrice.toLocaleString()}
-              </span>
             </div>
           </div>
-          <div className="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-3 space-y-2 text-sm">
-            {status === 'CONFIRMED' && (
-              <>
-                <p className="flex items-start sm:items-center text-gray-600 dark:text-gray-300">
-                  <Clock className="w-4 h-4 mr-2 mt-0.5 sm:mt-0 flex-shrink-0" />
-                  <span>Please arrive 30 minutes before show time</span>
-                </p>
-                <p className="flex items-start sm:items-center text-gray-600 dark:text-gray-300">
-                  <Ticket className="w-4 h-4 mr-2 mt-0.5 sm:mt-0 flex-shrink-0" />
-                  <span>Present this confirmation at the counter</span>
-                </p>
-                <p className="flex items-start sm:items-center text-gray-600 dark:text-gray-300">
-                  <Check className="w-4 h-4 mr-2 mt-0.5 sm:mt-0 flex-shrink-0" />
-                  <span>Confirmation sent to your email</span>
-                </p>
-              </>
-            )}
-            {status === 'PENDING' && (
-              <p className="flex items-start sm:items-center text-yellow-600 dark:text-yellow-400">
-                <AlertTriangle className="w-4 h-4 mr-2 mt-0.5 sm:mt-0 flex-shrink-0" />
-                <span>Your payment is being processed. We'll email you once confirmed.</span>
-              </p>
-            )}
-            {status === 'CANCELLED' && (
-              <p className="flex items-start sm:items-center text-red-600 dark:text-red-400">
-                <X className="w-4 h-4 mr-2 mt-0.5 sm:mt-0 flex-shrink-0" />
-                <span>This booking has been cancelled. Please contact support for assistance.</span>
-              </p>
+
+          <dl className="grid grid-cols-2 gap-px bg-white/5 md:grid-cols-4">
+            {facts.map(({ icon: Icon, label, value }) => (
+              <div key={label} className="bg-[#15151b] p-5">
+                <dt className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-white/45">
+                  <Icon className="h-3.5 w-3.5" />
+                  {label}
+                </dt>
+                <dd className="mt-1 font-semibold">{value}</dd>
+              </div>
+            ))}
+          </dl>
+
+          {/* Perforation, like a paper ticket */}
+          <div className="relative h-0 border-t border-dashed border-white/15">
+            <span className="absolute -left-3 -top-3 h-6 w-6 rounded-full bg-[#0c0708]" />
+            <span className="absolute -right-3 -top-3 h-6 w-6 rounded-full bg-[#0c0708]" />
+          </div>
+
+          <div className="grid gap-8 p-6 md:grid-cols-[minmax(0,1fr)_auto] md:p-8">
+            <div>
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-white/45">Tickets</h2>
+              <ul className="mt-3 space-y-2">
+                {bookingDetails.tickets.map((t) => (
+                  <li key={t.ticketId}>
+                    <Link
+                      href={`/ticket/${t.ticketId}`}
+                      className={cn('group flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 transition hover:border-white/20 hover:bg-white/[0.06]', cancelled && 'pointer-events-none')}
+                    >
+                      <span>
+                        <span className="font-semibold">Seat {t.seatNumber}</span>
+                        <span className="ml-2 text-sm capitalize text-white/50">{t.seatCategory}</span>
+                      </span>
+                      <span className="flex items-center gap-1 text-sm font-semibold">
+                        {npr(t.price)}
+                        <ChevronRight className="h-4 w-4 text-white/35 transition group-hover:translate-x-0.5 group-hover:text-white" />
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-5 space-y-2 text-sm">
+                <div className="flex justify-between text-white/60">
+                  <span>Subtotal</span>
+                  <span>{npr(subtotal)}</span>
+                </div>
+                {discount > 0 && (
+                  <div className="flex justify-between text-emerald-300">
+                    <span className="flex items-center gap-1.5">
+                      <Tag className="h-3.5 w-3.5" />
+                      Discount{discountPct ? ` (${discountPct}%)` : ''}
+                    </span>
+                    <span>−{npr(discount)}</span>
+                  </div>
+                )}
+                <div className="flex items-baseline justify-between border-t border-white/10 pt-3">
+                  <span className="font-semibold">{status === 'CONFIRMED' ? 'Paid' : 'Total'}</span>
+                  <span className="text-2xl font-black tracking-tight">{npr(bookingDetails.totalPrice)}</span>
+                </div>
+              </div>
+            </div>
+
+            {!cancelled && (
+              <div className="flex flex-col items-center gap-2 md:pt-8">
+                <div className="rounded-2xl bg-white p-3">{bookingDetails.id && <QRCode Id={bookingDetails.id} />}</div>
+                <p className="text-xs text-white/45">Scan at the counter</p>
+              </div>
             )}
           </div>
+
+          <p className="flex items-start gap-2 border-t border-white/5 bg-white/[0.02] px-6 py-4 text-sm text-white/60 md:px-8">
+            <s.icon className="mt-0.5 h-4 w-4 shrink-0" />
+            {s.note}
+          </p>
         </div>
       </div>
     </div>

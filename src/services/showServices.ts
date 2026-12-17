@@ -285,6 +285,8 @@ export const fetchBookingDetails = async (bookingId: string): Promise<BookingDet
         movieName: showDetails.movieName!,
         time: showDetails.time,
         hallNumber: showDetails.hallNumber,
+        posterUrl: showDetails.posterUrl,
+        backdropUrl: showDetails.backdropUrl,
         tickets
     };
 }
@@ -363,3 +365,23 @@ export const checkAndCancelExpiredBookings = async () => {
         };
     }
 }
+export interface FilmArt {
+    id: number;
+    title: string;
+    backdropUrl: string;
+    posterUrl: string;
+}
+
+/** A few films for decorative panels (sign-in, spotlight). Never throws. */
+export const fetchFilmArt = async (limit = 6): Promise<FilmArt[]> => {
+    try {
+        const { active, upcoming } = await fetchHomeMovies();
+        return [...active, ...upcoming]
+            .filter((m) => m?.backdropUrl)
+            .slice(0, limit)
+            .map((m) => ({ id: m.id!, title: m.title, backdropUrl: m.backdropUrl, posterUrl: m.posterUrl }));
+    } catch (error) {
+        console.error('Could not load film art:', error);
+        return [];
+    }
+};

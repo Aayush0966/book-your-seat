@@ -1,65 +1,34 @@
 'use client'
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import React, { useEffect, useState } from 'react';
+import { XCircle } from 'lucide-react';
 
+/** Where eSewa/Khalti send you when a payment is cancelled or declined. */
 const PaymentFailureClient = () => {
   const router = useRouter();
-  const [secondsLeft, setSecondsLeft] = useState(2);
-  
-  useEffect(() => {
-    // Redirect after 2 seconds
-    const timer = setTimeout(() => {
-      router.push('/home');
-    }, 2000);
-    
-    // Countdown timer
-    const interval = setInterval(() => {
-      setSecondsLeft((prev) => Math.max(0, prev - 1));
-    }, 1000);
-    
-    // Clean up timers
-    return () => {
-      clearTimeout(timer);
-      clearInterval(interval);
-    };
-  }, [router]);
-  
   return (
-    <div className="flex items-center justify-center min-h-screen bg-gray-50">
-      <div className="p-8 bg-white rounded-lg shadow-md max-w-md w-full">
-        <div className="flex flex-col items-center">
-          {/* Error Icon */}
-          <div className="rounded-full bg-red-100 p-3 mb-4">
-            <svg className="h-8 w-8 text-red-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </div>
-          
-          <h2 className="text-2xl font-bold text-red-700 mb-2">Payment Failed</h2>
-          
-          <p className="text-gray-600 text-center mb-4">
-            We couldn't process your payment. Please check your payment details and try again.
-          </p>
-          
-          {/* Error details - optional, can be expanded based on specific error info */}
-          <div className="bg-red-50 p-4 rounded-md border border-red-200 w-full mb-6">
-            <p className="text-sm text-red-700">
-              Your transaction was declined. Please contact your bank or try a different payment method.
-            </p>
-          </div>
-          
-          {/* Redirect countdown */}
-          <div className="text-sm text-gray-500 flex items-center">
-            <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-red-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-            Redirecting to home page in {secondsLeft} second{secondsLeft !== 1 ? 's' : ''}...
-          </div>
+    <div className="relative grid min-h-screen place-items-center overflow-hidden bg-[#0c0708] px-4 pb-16 pt-28 text-white">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_at_top,rgba(231,76,60,0.16),transparent_65%)]" />
+      <div className="relative w-full max-w-md rounded-3xl border border-white/10 bg-white/[0.04] p-8 text-center backdrop-blur">
+        <XCircle className="mx-auto h-12 w-12 text-primary" />
+        <h1 className="mt-5 text-2xl font-bold">Payment didn&apos;t go through</h1>
+        <p className="mt-2 text-white/60">
+          The payment was cancelled or declined, so no seats were booked and no money was taken. Unpaid holds are released after 30 minutes.
+        </p>
+        <div className="mt-6 flex justify-center gap-2.5">
+          <button
+            onClick={() => router.back()}
+            className="rounded-full bg-primary px-5 py-3 text-sm font-semibold shadow-lg shadow-primary/30 transition hover:bg-dark-primary"
+          >
+            Try again
+          </button>
+          <Link href="/home" className="rounded-full border border-white/15 bg-white/5 px-5 py-3 text-sm font-semibold transition hover:bg-white/10">
+            Back to movies
+          </Link>
         </div>
       </div>
     </div>
   );
 };
 
-export default PaymentFailureClient; 
+export default PaymentFailureClient;

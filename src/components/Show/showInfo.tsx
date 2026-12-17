@@ -1,99 +1,83 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { Heart, Clock, Star, Calendar, Film } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { MovieWithShows } from "@/types/movie";
+'use client';
+import { useState } from 'react';
+import Image from 'next/image';
+import { Heart } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { MovieWithShows } from '@/types/movie';
+import { formatRuntime, genreList } from '@/lib/movieFormat';
+import { useWatchlist } from '@/lib/useWatchlist';
+import { cn } from '@/lib/utils';
 
+/** Poster and facts about the film, beside the showtime picker. */
 const ShowInfo = ({ movie }: { movie: MovieWithShows }) => {
+  const { has, toggle } = useWatchlist();
+  const [more, setMore] = useState(false);
+  const saved = movie.id ? has(movie.id) : false;
+  const cast = genreList(movie.casts).slice(0, 8);
+  const facts = [movie.ageRating, formatRuntime(movie.duration), new Date(movie.releaseDate * 1000).getFullYear(), movie.language].filter(Boolean);
+
   return (
-    <div className="w-full lg:col-span-4">
-      <Card className="bg-black/55 text-white backdrop-blur-md border border-white/10 shadow-xl overflow-hidden">
-        <CardContent className="p-0">
-          <div className="aspect-[2/3] sm:aspect-[3/4] md:aspect-[2/3] relative overflow-hidden max-w-full">
-            <img
-              src={movie.posterUrl}
-              alt={movie.title}
-              className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
-            <button className="absolute top-2 sm:top-3 md:top-4 right-2 sm:right-3 md:right-4 p-1.5 sm:p-2 rounded-full bg-white/10 backdrop-blur-sm hover:bg-white/20 transition-colors duration-200 active:scale-95 touch-manipulation">
-              <Heart className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 text-white hover:text-red-500 transition-colors duration-200" />
-            </button>
-            <div className="absolute bottom-0 left-0 right-0 p-3 sm:p-4 md:p-6 text-white">
-              <h1 className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-bold mb-1 sm:mb-2 break-words">{movie.title}</h1>
-              <div className="flex flex-wrap gap-1 sm:gap-2 mb-2 sm:mb-3 md:mb-4">
-                {(movie.genres as string[])?.map((genre: String, index: number) => (
-                  <Badge
-                    key={index}
-                    className="bg-white/20 backdrop-blur-sm text-white hover:bg-white/30 text-xs sm:text-sm flex-shrink-0"
-                  >
-                    {genre}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-          </div>
+    <aside className="grid grid-cols-[112px_minmax(0,1fr)] gap-x-5 gap-y-5 self-start sm:grid-cols-[150px_minmax(0,1fr)] lg:sticky lg:top-28 lg:block">
+      <div className="relative aspect-[2/3] overflow-hidden rounded-2xl border border-white/10 shadow-2xl shadow-black/60">
+        {movie.posterUrl && <Image src={movie.posterUrl} alt={`${movie.title} poster`} fill priority sizes="(min-width: 1024px) 340px, 150px" className="object-cover" />}
+        {movie.id && (
+          <button
+            onClick={() => {
+              const now = toggle(movie.id!);
+              toast.success(now ? 'Added to your watchlist' : 'Removed from your watchlist');
+            }}
+            aria-pressed={saved}
+            aria-label={saved ? 'Remove from watchlist' : 'Add to watchlist'}
+            className="absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-full bg-black/45 backdrop-blur transition hover:bg-black/65 lg:right-3 lg:top-3 lg:h-10 lg:w-10"
+          >
+            <Heart className={cn('h-4 w-4 lg:h-5 lg:w-5', saved ? 'fill-primary text-primary' : 'text-white')} />
+          </button>
+        )}
+      </div>
 
-          <div className="p-3 sm:p-4 md:p-6 space-y-4 sm:space-y-5 md:space-y-6">
-            <div className="grid grid-cols-3 gap-2 sm:gap-3 md:gap-4">
-              <div className="text-center p-2 sm:p-3 rounded-lg sm:rounded-xl bg-white/10 hover:bg-white/15 transition-all active:scale-95 touch-manipulation min-w-0">
-                <Clock className="w-4 h-4 sm:w-5 sm:h-5 mx-auto mb-1 text-primary flex-shrink-0" />
-                <span className="text-xs sm:text-sm font-medium text-white/85 block truncate">{movie.duration}</span>
-              </div>
-              
-              <div className="text-center p-2 sm:p-3 rounded-lg sm:rounded-xl bg-white/10 hover:bg-white/15 transition-all active:scale-95 touch-manipulation min-w-0">
-                <Calendar className="w-4 h-4 sm:w-5 sm:h-5 mx-auto mb-1 text-primary flex-shrink-0" />
-                <span className="text-xs sm:text-sm font-medium text-white/85 block truncate">
-                  {new Date(movie.releaseDate * 1000).getFullYear()}
-                </span>
-              </div>
+      <div className="min-w-0 lg:mt-6">
+        <h1 className="text-2xl font-black leading-tight tracking-tight sm:text-3xl lg:text-4xl">{movie.title}</h1>
+        <p className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-white/65">
+          {facts.map((f, i) => (
+            <span key={i} className={cn(i === 0 && 'rounded border border-white/30 px-1.5 py-0.5 text-xs font-bold text-white/85')}>
+              {f}
+            </span>
+          ))}
+        </p>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {genreList(movie.genres).map((g) => (
+            <span key={g} className="rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-xs font-medium text-white/80">
+              {g}
+            </span>
+          ))}
+        </div>
+      </div>
 
-              <div className="text-center p-2 sm:p-3 rounded-lg sm:rounded-xl bg-white/10 hover:bg-white/15 transition-all active:scale-95 touch-manipulation min-w-0">
-                <Film className="w-4 h-4 sm:w-5 sm:h-5 mx-auto mb-1 text-primary flex-shrink-0" />
-                <span className="text-xs sm:text-sm font-medium text-white/85 block truncate">
-                  {movie.language || 'N/A'}
-                </span>
-              </div>
-            </div>
-
-            <div className="min-w-0">
-              <h3 className="text-base sm:text-lg font-semibold mb-2">Synopsis</h3>
-              <p className="text-white/80 text-sm sm:text-base leading-relaxed bg-white/5 p-3 sm:p-4 rounded-lg transition-all break-words">
-                {movie.description}
-              </p>
-            </div>
-
-            {movie.director && (
-              <div className="min-w-0">
-                <h3 className="text-base sm:text-lg font-semibold mb-2">Director</h3>
-                <Badge
-                  variant="outline"
-                  className="bg-white/10 border-white/15 text-white/85 text-xs sm:text-sm max-w-full truncate"
-                >
-                  {movie.director}
-                </Badge>
-              </div>
-            )}
-
-            {movie.casts && (
-              <div className="min-w-0">
-                <h3 className="text-base sm:text-lg font-semibold mb-2">Cast</h3>
-                <div className="flex flex-wrap gap-1.5 sm:gap-2">
-                  {(movie.casts as string[]).map((actor, index) => (
-                    <Badge
-                      key={index}
-                      variant="outline"
-                      className="bg-white/10 border-white/15 text-white/85 hover:bg-white/20 transition-all text-xs sm:text-sm active:scale-95 touch-manipulation flex-shrink-0 max-w-full truncate"
-                    >
-                      {actor}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
+      <div className="col-span-2 space-y-5 text-sm lg:mt-6">
+        {movie.description && (
+          <div>
+            <p className={cn('leading-relaxed text-white/70', !more && 'line-clamp-4')}>{movie.description}</p>
+            {movie.description.length > 220 && (
+              <button onClick={() => setMore((m) => !m)} className="mt-1 text-xs font-semibold text-primary hover:text-[#ff7a6b]">
+                {more ? 'Show less' : 'Read more'}
+              </button>
             )}
           </div>
-        </CardContent>
-      </Card>
-    </div>
+        )}
+        {movie.director && (
+          <p>
+            <span className="text-white/45">Director </span>
+            <span className="font-medium">{movie.director}</span>
+          </p>
+        )}
+        {cast.length > 0 && (
+          <p className="leading-relaxed">
+            <span className="text-white/45">Cast </span>
+            <span className="text-white/80">{cast.join(', ')}</span>
+          </p>
+        )}
+      </div>
+    </aside>
   );
 };
 
