@@ -1,6 +1,9 @@
 import { MovieDetails, Price, Showtime, Status } from "@/types/movie";
 import * as showQueries from "@/database/shows/queries";
 import { addMovieAndShow } from "@/services/showServices";
+import { buildDefaultPricing } from "@/lib/pricing";
+import { normaliseGenres } from "@/lib/catalog";
+import { cinemaAt, cinemaDayStart, DAY_SEC } from "@/lib/cinemaTime";
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const IMG_BASE = "https://image.tmdb.org/t/p";
@@ -15,19 +18,18 @@ const SHOW_WINDOW_DAYS = 21;
 // ACTIVE + 4 UPCOMING (8 total). Override with MOVIES_PER_STATUS if needed.
 const MOVIES_PER_STATUS = Math.max(1, Number(process.env.MOVIES_PER_STATUS) || 4);
 
-// Screen ids are seeded as 1=STANDARD, 2=THREED, 3=IMAX (see ensureDefaultScreens).
-const SCREENS = [
-    { screenId: 1, type: "STANDARD" },
-    { screenId: 2, type: "THREED" },
-    { screenId: 3, type: "IMAX" },
-] as const;
+type ScreenRef = { id: number; type: string };
 
-// Daily showtimes (24h) applied on the start date of each show window.
+// Daily showtimes, in Nepal time (the cinema's timezone, not the server's).
 const DAILY_SHOW_HOURS: Array<[number, number]> = [
+    [11, 0],
     [14, 30],
     [18, 0],
-    [21, 30],
+    [21, 0],
 ];
+
+// Only list upcoming films that open within this many days.
+const UPCOMING_HORIZON_DAYS = 90;
 
 const LANGUAGE_MAP: Record<string, string> = {
     en: "English",
@@ -117,34 +119,17 @@ const fetchMovieDetails = async (id: number): Promise<TmdbMovieDetails> => {
     });
 };
 
-const buildPricing = (): Price[] =>
-    SCREENS.map((screen) => {
-        const isImax = screen.type === "IMAX";
-        const isThreeD = screen.type === "THREED";
-        return {
-            screenId: screen.screenId,
-            type: screen.type,
-            prices: {
-                platinum: isImax ? 600 : isThreeD ? 400 : 300,
-                gold: isImax ? 400 : isThreeD ? 300 : 200,
-                silver: isImax ? 300 : isThreeD ? 250 : 150,
-            },
-        };
-    });
+const buildPricing = (screens: ScreenRef[]): Price[] => buildDefaultPricing(screens);
 
-const buildShowtimes = (startDateMs: number): Showtime[] => {
-    const showtimes: Showtime[] = [];
-    for (const screen of SCREENS) {
-        for (const [hour, minute] of DAILY_SHOW_HOURS) {
-            const showDate = new Date(startDateMs);
-            showDate.setHours(hour, minute, 0, 0);
-            showtimes.push({
-                screenId: screen.screenId,
-                showTime: Math.floor(showDate.getTime() / 1000),
-            });
-        }
-    }
-    return showtimes;
+// One show row per screen and daily slot; each row repeats daily over the run.
+const buildShowtimes = (startDateSec: number, screens: ScreenRef[]): Showtime[] => {
+    const day = cinemaDayStart(startDateSec);
+    return screens.flatMap((screen) =>
+        DAILY_SHOW_HOURS.map(([hour, minute]) => ({
+            screenId: screen.id,
+            showTime: cinemaAt(day, hour, minute),
+        }))
+    );
 };
 
 const getCertification = (details: TmdbMovieDetails): string => {
@@ -155,10 +140,11 @@ const getCertification = (details: TmdbMovieDetails): string => {
 
 const mapToMovieDetails = (
     details: TmdbMovieDetails,
-    status: Status
+    listedAs: Status,
+    screens: ScreenRef[]
 ): MovieDetails | null => {
-    // Skip entries without the assets we need for a usable card.
-    if (!details.poster_path || !details.backdrop_path || !details.release_date) {
+    // Skip entries without the assets and facts we need for a usable card.
+    if (!details.poster_path || !details.backdrop_path || !details.release_date || !details.overview?.trim()) {
         return null;
     }
 
@@ -167,10 +153,17 @@ const mapToMovieDetails = (
         return null;
     }
 
-    const now = Date.now();
-    // ACTIVE movies start showing now; UPCOMING start at their release date.
-    const startDateMs = status === "UPCOMING" ? Math.max(releaseDateMs, now) : now;
-    const endDateMs = startDateMs + SHOW_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+    const nowSec = Math.floor(Date.now() / 1000);
+    const releaseSec = Math.floor(releaseDateMs / 1000);
+    // TMDB's lists are regional and sometimes off: decide from the date.
+    const status: Status = releaseSec > nowSec + DAY_SEC ? "UPCOMING" : listedAs === "UPCOMING" ? "ACTIVE" : listedAs;
+    if (status === "UPCOMING" && releaseSec > nowSec + UPCOMING_HORIZON_DAYS * DAY_SEC) {
+        return null;
+    }
+
+    // Showing films start today; coming-soon films on their release day.
+    const startSec = cinemaDayStart(status === "UPCOMING" ? releaseSec : nowSec);
+    const endSec = startSec + SHOW_WINDOW_DAYS * DAY_SEC;
 
     const director =
         details.credits?.crew?.find((member) => member.job === "Director")?.name ||
@@ -184,20 +177,20 @@ const mapToMovieDetails = (
             .map((member) => member.name) ?? [];
 
     return {
-        title: details.title,
-        description: details.overview || "No description available.",
-        genres: details.genres?.map((g) => g.name) ?? [],
-        releaseDate: Math.floor(releaseDateMs / 1000),
+        title: details.title.trim(),
+        description: details.overview.trim(),
+        genres: normaliseGenres(details.genres?.map((g) => g.name) ?? []),
+        releaseDate: releaseSec,
         backdropUrl: `${IMG_BASE}/original${details.backdrop_path}`,
         language: LANGUAGE_MAP[details.original_language] || details.original_language.toUpperCase(),
         duration: details.runtime && details.runtime > 0 ? details.runtime : 120,
         ageRating: getCertification(details),
         posterUrl: `${IMG_BASE}/w500${details.poster_path}`,
-        showStartDate: Math.floor(startDateMs / 1000),
-        showEndDate: Math.floor(endDateMs / 1000),
-        showtimes: buildShowtimes(startDateMs),
-        pricing: buildPricing(),
-        cast: cast.length > 0 ? cast : ["Unknown"],
+        showStartDate: startSec,
+        showEndDate: endSec,
+        showtimes: buildShowtimes(startSec, screens),
+        pricing: buildPricing(screens),
+        cast,
         director,
         status,
     };
@@ -216,8 +209,9 @@ export interface SyncResult {
  * repeatedly (e.g. on a cron). Keeps the catalog evergreen as TMDB changes.
  */
 export const syncMoviesFromTmdb = async (pagesPerList = 1): Promise<SyncResult> => {
-    // Shows reference screens, so make sure the default screens exist first.
-    await showQueries.ensureDefaultScreens();
+    // Shows reference screens, so make sure the default screens exist first,
+    // and use their real ids (they aren't guaranteed to be 1, 2, 3).
+    const screens = await showQueries.ensureDefaultScreens();
 
     const result: SyncResult = { added: 0, skipped: 0, failed: 0, addedTitles: [] };
 
@@ -274,15 +268,21 @@ export const syncMoviesFromTmdb = async (pagesPerList = 1): Promise<SyncResult> 
                 continue;
             }
 
-            const movieDetails = mapToMovieDetails(details, status);
-            if (!movieDetails) {
+            const movieDetails = mapToMovieDetails(details, status, screens);
+            if (!movieDetails || remaining[movieDetails.status] <= 0) {
                 result.skipped++;
                 continue;
             }
 
-            await addMovieAndShow(movieDetails);
+            const created = await addMovieAndShow(movieDetails);
+            // Two server instances can sync at once and both pass the title
+            // check above. Whichever row came second removes itself.
+            if (await showQueries.removeIfDuplicate(created.id, movieDetails.title)) {
+                result.skipped++;
+                continue;
+            }
             result.added++;
-            remaining[status]--;
+            remaining[movieDetails.status]--;
             result.addedTitles.push(details.title);
         } catch (error) {
             console.error(`Failed to sync TMDB movie ${tmdbId}:`, error);

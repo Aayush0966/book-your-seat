@@ -70,7 +70,7 @@ const ProfilePage: FC<{ userDetails: userDetails }> = ({ userDetails }) => {
               <h1 className="truncate text-3xl font-black tracking-tight md:text-5xl">{userDetails.fullName}</h1>
               <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/55">
                 <span className="truncate">{userDetails.email}</span>
-                {memberSince && <span>Member since {memberSince}</span>}
+                {memberSince && <span>{`Member since ${memberSince}`}</span>}
                 {demo && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
                     <Sparkles className="h-3 w-3" />

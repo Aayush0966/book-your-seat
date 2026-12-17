@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { Heart } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { MovieWithShows } from '@/types/movie';
-import { formatRuntime, genreList } from '@/lib/movieFormat';
+import { formatReleaseDate, formatRuntime, genreList, nameList } from '@/lib/movieFormat';
 import { useWatchlist } from '@/lib/useWatchlist';
 import { cn } from '@/lib/utils';
 
@@ -13,8 +13,16 @@ const ShowInfo = ({ movie }: { movie: MovieWithShows }) => {
   const { has, toggle } = useWatchlist();
   const [more, setMore] = useState(false);
   const saved = movie.id ? has(movie.id) : false;
-  const cast = genreList(movie.casts).slice(0, 8);
-  const facts = [movie.ageRating, formatRuntime(movie.duration), new Date(movie.releaseDate * 1000).getFullYear(), movie.language].filter(Boolean);
+  const allCast = nameList(movie.casts);
+  const cast = allCast.slice(0, 6);
+  const upcoming = movie.status === 'UPCOMING';
+  const facts = [
+    movie.ageRating,
+    formatRuntime(movie.duration),
+    // Coming-soon films show their full release date (with year), others just the year.
+    upcoming ? `Releases ${formatReleaseDate(movie.releaseDate)}` : new Date(movie.releaseDate * 1000).getFullYear(),
+    movie.language,
+  ].filter(Boolean);
 
   return (
     <aside className="grid grid-cols-[112px_minmax(0,1fr)] gap-x-5 gap-y-5 self-start sm:grid-cols-[150px_minmax(0,1fr)] lg:sticky lg:top-28 lg:block">
@@ -54,6 +62,7 @@ const ShowInfo = ({ movie }: { movie: MovieWithShows }) => {
       </div>
 
       <div className="col-span-2 space-y-5 text-sm lg:mt-6">
+        {!movie.description && <p className="italic text-white/50">Plot details haven&apos;t been announced yet.</p>}
         {movie.description && (
           <div>
             <p className={cn('leading-relaxed text-white/70', !more && 'line-clamp-4')}>{movie.description}</p>
@@ -71,9 +80,12 @@ const ShowInfo = ({ movie }: { movie: MovieWithShows }) => {
           </p>
         )}
         {cast.length > 0 && (
-          <p className="leading-relaxed">
+          <p className="break-words leading-relaxed">
             <span className="text-white/45">Cast </span>
-            <span className="text-white/80">{cast.join(', ')}</span>
+            <span className="text-white/80">
+              {cast.join(', ')}
+              {allCast.length > cast.length && ` and ${allCast.length - cast.length} more`}
+            </span>
           </p>
         )}
       </div>

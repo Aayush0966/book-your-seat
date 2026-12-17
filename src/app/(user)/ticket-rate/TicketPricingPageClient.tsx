@@ -1,14 +1,17 @@
 'use client'
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { Star, Film, Clapperboard, Info } from 'lucide-react';
 import { getScreenTypeDisplayName } from '@/lib/utils';
+import { DEFAULT_PRICES, TIER_LABEL, TIER_ORDER, formatRs } from '@/lib/pricing';
 
 const TicketPricingPageClient = () => {
   const pricing = [
     {
       screenId: 1,
       type: "STANDARD",
-      prices: { platinum: 300, gold: 200, silver: 150 },
+      hall: 1,
+      prices: DEFAULT_PRICES.STANDARD,
       icon: Film,
       description: "Classic digital projection with crystal clear sound",
       features: [
@@ -21,7 +24,8 @@ const TicketPricingPageClient = () => {
     {
       screenId: 2,
       type: "THREED",
-      prices: { platinum: 400, gold: 300, silver: 250 },
+      hall: 2,
+      prices: DEFAULT_PRICES.THREED,
       icon: Clapperboard,
       description: "Immersive 3D experience with depth-enhanced visuals",
       features: [
@@ -34,7 +38,8 @@ const TicketPricingPageClient = () => {
     {
       screenId: 3,
       type: "IMAX",
-      prices: { platinum: 600, gold: 400, silver: 300 },
+      hall: 3,
+      prices: DEFAULT_PRICES.IMAX,
       icon: Star,
       description: "Ultimate movie experience with massive screen and precision audio",
       features: [
@@ -46,35 +51,21 @@ const TicketPricingPageClient = () => {
     }
   ];
 
+  // Same names and order as the seat map and checkout.
   const seatTiers = {
     platinum: {
-      title: "Premium",
-      features: [
-        "Best viewing angle",
-        "Extra leg room",
-        "Premium service",
-        "Priority entry"
-      ]
+      where: 'Middle rows',
+      features: ['Best viewing angle', 'Centre of the hall', 'Highest view scores'],
     },
     gold: {
-      title: "Preferred",
-      features: [
-        "Optimal distance",
-        "Comfortable seating",
-        "Great value",
-        "Reserved seating"
-      ]
+      where: 'Front rows',
+      features: ['Closest to the screen', 'Big, immersive picture', 'Easy to get in and out'],
     },
     silver: {
-      title: "Standard",
-      features: [
-        "Standard view",
-        "Regular seating",
-        "Budget friendly",
-        "Flexible seating"
-      ]
-    }
-  };
+      where: 'Back rows',
+      features: ['Whole screen in view', 'Raised seating', 'Lowest price'],
+    },
+  } as const;
 
   const [selectedScreen, setSelectedScreen] = useState(pricing[0]);
 
@@ -108,6 +99,7 @@ const TicketPricingPageClient = () => {
                 <button
                   key={screen.screenId}
                   onClick={() => setSelectedScreen(screen)}
+                  aria-pressed={selected}
                   className={`rounded-2xl p-8 text-left transition-all duration-300 ring-1 ${
                     selected
                       ? 'bg-gradient-to-br from-primary to-dark-primary text-white shadow-lg shadow-primary/30 ring-primary/40'
@@ -115,7 +107,8 @@ const TicketPricingPageClient = () => {
                   }`}
                 >
                   <Icon className={`mb-4 h-6 w-6 ${selected ? 'text-white' : 'text-primary'}`} />
-                  <h3 className="mb-3 text-xl font-semibold">{getScreenTypeDisplayName(screen.type)}</h3>
+                  <h3 className="mb-1 text-xl font-semibold">{getScreenTypeDisplayName(screen.type)}</h3>
+                  <p className="mb-3 text-sm opacity-70">{`Hall ${screen.hall}`}</p>
                   <p className="mb-6 text-sm opacity-80">{screen.description}</p>
                   <ul className="space-y-3 text-sm">
                     {screen.features.map((feature, idx) => (
@@ -132,36 +125,37 @@ const TicketPricingPageClient = () => {
 
           {/* Pricing Cards */}
           <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
-            {Object.entries(seatTiers).map(([tier, details]) => (
+            {TIER_ORDER.map((tier) => {
+              const details = seatTiers[tier];
+              return (
               <div
                 key={tier}
                 className="overflow-hidden rounded-2xl bg-white/5 shadow-lg ring-1 ring-white/10"
               >
                 <div className="border-b border-white/10 p-6">
                   <h3 className="text-center text-xl font-semibold text-white">
-                    {details.title}
+                    {TIER_LABEL[tier]}
                   </h3>
+                  <p className="mt-1 text-center text-sm text-white/50">{details.where}</p>
                   <div className="mt-4 text-center">
                     <div className="text-3xl font-semibold text-primary">
-                      NPR {selectedScreen.prices[tier as keyof typeof selectedScreen.prices]}
+                      {formatRs(selectedScreen.prices[tier])}
                     </div>
                   </div>
                 </div>
                 <div className="p-6">
                   <ul className="space-y-3 text-white/70">
-                    {details.features.map((feature, index) => (
-                      <li key={index} className="flex items-center gap-3">
+                    {details.features.map((feature) => (
+                      <li key={feature} className="flex items-center gap-3">
                         <div className="h-1 w-1 rounded-full bg-primary" />
                         {feature}
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-4 text-sm italic text-white/40">
-                    *Prices may vary based on show timing
-                  </p>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Additional Info */}
@@ -170,12 +164,17 @@ const TicketPricingPageClient = () => {
               <Info className="h-5 w-5 text-primary" />
               <h4 className="text-lg font-semibold text-white">Additional Information</h4>
             </div>
-            <div className="grid grid-cols-1 gap-6 text-white/70 md:grid-cols-2">
-              <p>All prices include applicable taxes</p>
-              <p>Morning shows: 20% discount</p>
-              <p>Student discount: 15% with valid ID</p>
-              <p>Senior citizen discount: 25%</p>
-            </div>
+            <ul className="grid grid-cols-1 gap-4 text-white/70 md:grid-cols-2">
+              <li>Prices are per seat and include all taxes. There is no booking fee.</li>
+              <li>The price on the seat map is the price you pay at checkout.</li>
+              <li>
+                Have a coupon? Enter it at checkout. The demo code <b className="text-white">WELCOME10</b> takes 10% off.
+              </li>
+              <li>
+                Questions? See the{' '}
+                <Link href="/faqs" className="font-medium text-primary hover:underline">FAQs</Link>.
+              </li>
+            </ul>
           </div>
         </div>
       </section>

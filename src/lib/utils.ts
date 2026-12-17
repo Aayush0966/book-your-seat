@@ -2,6 +2,7 @@ import { Price, Pricing } from "@/types/movie"
 import { clsx, type ClassValue } from "clsx"
 import { signOut } from "next-auth/react"
 import { twMerge } from "tailwind-merge"
+import { CINEMA_TZ } from "./cinemaTime"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -18,8 +19,10 @@ export const genOTP = async () => {
 
 
 
+// Nepal time, wherever the page is rendered or viewed.
 export const formatTime = (timestamp: number) => {
   return new Intl.DateTimeFormat('en-US', {
+    timeZone: CINEMA_TZ,
     hour: 'numeric',
     minute: 'numeric',
     hour12: true
@@ -28,6 +31,7 @@ export const formatTime = (timestamp: number) => {
 
 export const formatDate = (timestamp: number) => {
   return new Intl.DateTimeFormat('en-US', {
+    timeZone: CINEMA_TZ,
     year: 'numeric',
     month: 'long',
     day: 'numeric'

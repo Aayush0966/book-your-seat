@@ -77,3 +77,16 @@ export const sendForgetPasswordCode = async (codeMailOptions: MailOptions) => {
         throw error;
     }
 }
+const escapeHtml = (s: string) =>
+    s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+/** A message from the public contact form, delivered to the site owner. */
+export const sendContactMessage = async ({ name, email, message }: { name: string; email: string; message: string }) => {
+    await transporter.sendMail({
+        from: `"Book Your Seat" <${process.env.EMAIL}>`,
+        to: getRecipient(),
+        replyTo: email,
+        subject: `Contact form: ${name}`,
+        html: `<p><strong>${escapeHtml(name)}</strong> &lt;${escapeHtml(email)}&gt; wrote:</p><p style="white-space:pre-wrap">${escapeHtml(message)}</p>`,
+    });
+};

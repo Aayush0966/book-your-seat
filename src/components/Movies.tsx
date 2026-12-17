@@ -1,10 +1,10 @@
 "use client"
 import React, { useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Search, X, Heart, Film } from 'lucide-react';
 import MovieCard from './MovieCard';
 import { Movie } from '@/types/movie';
-import { genreList } from '@/lib/movieFormat';
+import { genreList, nameList } from '@/lib/movieFormat';
 import { useWatchlist } from '@/lib/useWatchlist';
 
 interface MoviesProps {
@@ -13,8 +13,6 @@ interface MoviesProps {
 }
 
 type Tab = 'now' | 'soon';
-
-const castList = (casts: unknown): string[] => (Array.isArray(casts) ? casts.map(String) : []);
 
 const Movies: React.FC<MoviesProps> = ({ activeShows, upcomingShows }) => {
   const [tab, setTab] = useState<Tab>('now');
@@ -35,13 +33,18 @@ const Movies: React.FC<MoviesProps> = ({ activeShows, upcomingShows }) => {
     if (genre !== 'All' && !genreList(m.genres).includes(genre)) return false;
     if (savedOnly && (m.id == null || !saved.includes(m.id))) return false;
     if (!q) return true;
-    return [m.title, m.director, ...castList(m.casts)].some((v) => String(v).toLowerCase().includes(q));
+    return [m.title, m.director, ...nameList(m.casts)].some((v) => String(v).toLowerCase().includes(q));
   });
   const filtering = q || genre !== 'All' || savedOnly;
 
   const switchTab = (t: Tab) => {
     setTab(t);
     setGenre('All');
+  };
+  // "All" and "Watchlist" are alternatives: picking one clears the other.
+  const pickGenre = (g: string) => {
+    setGenre(g);
+    if (g === 'All') setSavedOnly(false);
   };
   const clear = () => {
     setQuery('');
@@ -95,10 +98,12 @@ const Movies: React.FC<MoviesProps> = ({ activeShows, upcomingShows }) => {
             <button
               key={g}
               type="button"
-              aria-pressed={genre === g}
-              onClick={() => setGenre(g)}
+              aria-pressed={g === 'All' ? genre === 'All' && !savedOnly : genre === g}
+              onClick={() => pickGenre(g)}
               className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm transition ${
-                genre === g ? 'bg-primary text-white' : 'bg-white/5 text-white/70 ring-1 ring-white/10 hover:bg-white/10 hover:text-white'
+                (g === 'All' ? genre === 'All' && !savedOnly : genre === g)
+                  ? 'bg-primary text-white'
+                  : 'bg-white/5 text-white/70 ring-1 ring-white/10 hover:bg-white/10 hover:text-white'
               }`}
             >
               {g}
@@ -118,15 +123,11 @@ const Movies: React.FC<MoviesProps> = ({ activeShows, upcomingShows }) => {
         </div>
       </div>
 
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={`${tab}-${genre}-${savedOnly}-${q}`}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.3 }}
-          className="mt-8"
-        >
+      {/* Re-animates only when the tab changes. Filtering updates in place: an
+          exit animation keyed on the filters could leave the old "no matches"
+          panel on screen after "Clear filters". */}
+      <motion.div key={tab} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="mt-8">
+        <p className="sr-only" aria-live="polite">{`${shown.length} ${shown.length === 1 ? 'film' : 'films'} shown`}</p>
           {shown.length ? (
             <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 md:gap-x-6 lg:grid-cols-4 xl:grid-cols-5">
               {shown.map((m, i) => (
@@ -149,8 +150,7 @@ const Movies: React.FC<MoviesProps> = ({ activeShows, upcomingShows }) => {
               )}
             </div>
           )}
-        </motion.div>
-      </AnimatePresence>
+      </motion.div>
     </div>
   );
 };

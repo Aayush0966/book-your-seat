@@ -1,12 +1,8 @@
 import type { Booking, SeatWithPrice } from '@/types/movie';
+import { formatCinemaDate, formatCinemaTime, onCinemaDay } from '@/lib/cinemaTime';
 
-/** When the show starts: the booked day plus the show's time of day. */
-export const showStart = (b: Booking) => {
-  const day = new Date(b.showDate * 1000);
-  const time = new Date((b.show?.showTime ?? b.showDate) * 1000);
-  day.setHours(time.getHours(), time.getMinutes(), 0, 0);
-  return day;
-};
+/** When the show starts: the booked day plus the show's time of day (Nepal time). */
+export const showStart = (b: Booking) => new Date(onCinemaDay(b.show?.showTime ?? b.showDate, b.showDate) * 1000);
 
 /** "gold/A-5" -> "A5" */
 export const seatLabels = (b: Booking) =>
@@ -14,9 +10,8 @@ export const seatLabels = (b: Booking) =>
 
 export const isUpcoming = (b: Booking, now = Date.now()) => b.bookingStatus !== 'CANCELLED' && showStart(b).getTime() > now;
 
-export const formatShowDate = (d: Date) =>
-  d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+export const formatShowDate = (d: Date) => formatCinemaDate(Math.floor(d.getTime() / 1000));
 
-export const formatShowTime = (d: Date) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+export const formatShowTime = (d: Date) => formatCinemaTime(Math.floor(d.getTime() / 1000));
 
 export const npr = (n: number) => `Rs. ${n.toLocaleString('en-US')}`;

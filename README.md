@@ -16,6 +16,17 @@ A modern, full-stack movie ticket booking platform built with Next.js 15, featur
 - **Search and filter**: search by title, actor or director and filter by genre, for films now showing or coming soon.
 - **Demo coupon**: `WELCOME10` takes 10% off at checkout (created by the seed script).
 
+## 🧹 Repairing catalogue data
+
+Older TMDB syncs stored showtimes in UTC (so a 9:30 PM slot showed as 3:15 AM in Nepal), could create the same film twice when two servers synced at once, and never moved films between "Coming soon" and "Now showing". The site now hides all of that when it reads the catalogue, and new syncs are correct, but to fix the rows already in the database run:
+
+```bash
+pnpm prisma:cleanup            # dry run: lists what would change
+pnpm prisma:cleanup -- --apply # merges duplicates, fixes statuses, showtimes and placeholder credits
+```
+
+Showtimes that already have bookings are never moved or deleted.
+
 ## 🧪 Test Credentials
 
 ### 🔐 User Login Credentials

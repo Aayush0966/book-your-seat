@@ -184,7 +184,10 @@ export function bestSeats(hall: Hall, count: number, isTaken: (id: string) => bo
         const group = line.slice(start, start + count);
         if (group.some((s) => isTaken(s.id))) continue;
         const scores = group.map((s) => s.view.score);
-        const rank = Math.min(...scores) * 2 + scores.reduce((t, v) => t + v, 0) / count;
+        // View scores are rounded, so many groups tie, and the first one
+        // found (left block) used to win. Break ties towards the centre line.
+        const offCentre = Math.abs(group.reduce((t, s) => t + s.x, 0) / count);
+        const rank = Math.min(...scores) * 2 + scores.reduce((t, v) => t + v, 0) / count - offCentre * 1.5;
         if (rank > bestRank) {
           bestRank = rank;
           best = group;
