@@ -1,6 +1,7 @@
 import ForgotPassword from "@/components/forget-password/ForgotPassword";
 import React from "react";
 import { Metadata } from "next";
+import { fetchFilmArt } from "@/services/showServices";
 
 export const metadata: Metadata = {
   title: "Forgot Password - Book Your Seat",
@@ -28,9 +29,6 @@ export default async function ResetPasswordPage({ searchParams }: ResetPasswordP
   const code = (await searchParams).code || null;
   const email = (await searchParams).email || null;
  
-  return (
-    <div>
-      <ForgotPassword data={{code, email }} />
-    </div>
-  );
+  const films = await fetchFilmArt(6);
+  return <ForgotPassword data={{ code, email }} films={films} />;
 }

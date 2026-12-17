@@ -8,7 +8,6 @@ import {
   ArrowRight,
   Box,
   CalendarDays,
-  Check,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -30,6 +29,7 @@ import { bestSeats, buildHall, SEATS_PER_ROW, type HallSeat } from '@/lib/hallGe
 import type { CameraMode } from '@/lib/theatreScene';
 import type { Movie, Price, SeatWithPrice } from '@/types/movie';
 import SeatMap, { scoreColor, TIER_COLOR, TIER_NAME } from './SeatMap';
+import BookingSteps from './BookingSteps';
 
 const SeatView3D = dynamic(() => import('./SeatView3D'), {
   ssr: false,
@@ -197,7 +197,7 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
     return (
       <div className="mx-auto max-w-md rounded-2xl border border-white/10 bg-[#15151b] p-8 text-center text-white">
         <p className="mb-4 text-white/70">Pick a showtime first.</p>
-        <button onClick={() => setStep('DateBook')} className="rounded-xl bg-[#ed304a] px-5 py-3 font-semibold">
+        <button onClick={() => setStep('DateBook')} className="rounded-xl bg-primary px-5 py-3 font-semibold">
           Choose a showtime
         </button>
       </div>
@@ -222,23 +222,7 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
 
   return (
     <div className="mx-auto w-full max-w-[1500px] pb-24 text-[#faf8f9] lg:pb-0">
-      {/* Steps */}
-      <nav aria-label="Booking steps" className="mb-5 flex items-center gap-2 text-[13px] text-[#8f8d9a] sm:gap-3">
-        <button onClick={() => setStep('DateBook')} className="flex items-center gap-2 rounded-full py-1 pr-2 hover:text-white">
-          <span className="grid h-6 w-6 place-items-center rounded-full bg-[#ff40571c] text-[#ff667a]">
-            <Check className="h-3.5 w-3.5" />
-          </span>
-          Showtime
-        </button>
-        <i className="h-px w-6 bg-white/15 sm:w-12" />
-        <span className="flex items-center gap-2 text-white" aria-current="step">
-          <span className="grid h-6 w-6 place-items-center rounded-full bg-[#e92c45] text-xs">2</span>Seats
-        </span>
-        <i className="h-px w-6 bg-white/15 sm:w-12" />
-        <span className="flex items-center gap-2">
-          <span className="grid h-6 w-6 place-items-center rounded-full bg-[#212127] text-xs">3</span>Payment
-        </span>
-      </nav>
+      <BookingSteps current={1} onStep={() => setStep('DateBook')} />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:gap-7">
         <section ref={roomRef} className={cn('flex min-w-0 flex-col', wide && 'fixed inset-0 z-[1000] bg-[#09090d] p-2 sm:p-4')}>
@@ -401,7 +385,7 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
                 onClick={() => toggle(eye)}
                 className={cn(
                   'rounded-full px-4 py-2 text-xs font-semibold transition-colors',
-                  eyeChosen ? 'border border-[#ff4057]/50 bg-[#ff40571a] text-[#ff8191]' : 'bg-[#ed304a] text-white hover:bg-[#ff455e]',
+                  eyeChosen ? 'border border-[#ff4057]/50 bg-[#ff40571a] text-[#ff8191]' : 'bg-primary text-white hover:bg-dark-primary',
                 )}
               >
                 {eyeChosen ? `Remove ${eye.label}` : `Add ${eye.label}${prices ? ` · ${rs(prices[eye.tier])}` : ''}`}
@@ -517,7 +501,7 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
           <button
             onClick={() => setStep('Payment')}
             disabled={!chosen.length}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#ed304a] py-4 font-semibold text-white shadow-[0_5px_25px_#ed304a30] transition hover:-translate-y-0.5 hover:bg-[#ff455e] disabled:translate-y-0 disabled:opacity-40"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-4 font-semibold text-white shadow-lg shadow-primary/25 transition hover:-translate-y-0.5 hover:bg-dark-primary disabled:translate-y-0 disabled:opacity-40"
           >
             Continue to payment
             <ArrowRight className="h-4 w-4" />
@@ -532,7 +516,7 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
             <p className="truncate text-xs text-[#a8a6b2]">{chosen.map((s) => s.label).join(', ')}</p>
             <p className="font-semibold">{rs(total)}</p>
           </div>
-          <button onClick={() => setStep('Payment')} className="flex items-center gap-2 rounded-xl bg-[#ed304a] px-5 py-3 text-sm font-semibold text-white">
+          <button onClick={() => setStep('Payment')} className="flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white">
             Continue
             <ArrowRight className="h-4 w-4" />
           </button>

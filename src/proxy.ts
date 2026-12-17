@@ -19,8 +19,8 @@ export async function proxy(request: NextRequest) {
   }
 
   // Logged-in users shouldn't see the login/signup page - send them home.
-  // (/api/auth is handled in the /api block below and never reaches here.)
-  if (token && request.nextUrl.pathname.startsWith('/auth')) {
+  // Password reset (/auth/forgot-password) stays reachable when signed in.
+  if (token && request.nextUrl.pathname === '/auth') {
     return NextResponse.redirect(new URL('/home', request.url))
   }
 

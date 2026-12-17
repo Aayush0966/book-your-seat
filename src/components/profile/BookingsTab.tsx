@@ -1,103 +1,100 @@
-import React, { useState } from 'react';
-import { Calendar, Clock, Film, Ticket } from 'lucide-react';
-import { Booking } from '@/types/movie';
-import { formatDate, formatTime, SCREEN_TYPES, getScreenTypeDisplayName } from '@/lib/utils';
+import { useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
-import Pagination from '@/components/ui/Pagination';
+import { ChevronRight, Clock, Film, Ticket } from 'lucide-react';
+import type { Booking } from '@/types/movie';
+import { cn } from '@/lib/utils';
+import { formatShowDate, formatShowTime, npr, seatLabels, showStart } from './bookingInfo';
 
-const ITEMS_PER_PAGE = 5;
+const PAGE = 6;
 
-const BookingsTab = ({bookings}: {bookings: Booking[]}) => {
-  const [currentPage, setCurrentPage] = useState(1);
-  const totalPages = Math.ceil(bookings.length / ITEMS_PER_PAGE);
+const STATUS: Record<Booking['bookingStatus'], string> = {
+  CONFIRMED: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300',
+  PENDING: 'border-amber-400/30 bg-amber-400/10 text-amber-300',
+  CANCELLED: 'border-white/10 bg-white/5 text-white/50',
+};
 
-  const paginatedBookings = bookings
-    .slice()
-    .reverse()
-    .slice(
-      (currentPage - 1) * ITEMS_PER_PAGE,
-      currentPage * ITEMS_PER_PAGE
+const BookingsTab = ({ bookings, empty }: { bookings: Booking[]; empty: string }) => {
+  const [shown, setShown] = useState(PAGE);
+
+  if (!bookings.length) {
+    return (
+      <div className="rounded-3xl border border-dashed border-white/10 px-6 py-16 text-center">
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-white/5">
+          <Ticket className="h-6 w-6 text-white/40" />
+        </span>
+        <p className="mt-4 font-semibold">{empty}</p>
+        <p className="mx-auto mt-1 max-w-sm text-sm text-white/55">Pick a film, choose your seats and your tickets will show up here.</p>
+        <Link
+          href="/home#movies"
+          className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-primary/25 transition hover:bg-dark-primary"
+        >
+          <Film className="h-4 w-4" />
+          Browse movies
+        </Link>
+      </div>
     );
+  }
 
   return (
-    <div className="bg-white dark:bg-dark-background-secondary rounded-xl p-6 animate-fade-in">
-      <h2 className="text-xl font-bold text-dark-text dark:text-text mb-4">
-        Booking History
-      </h2>
-      
-      {bookings.length === 0 ? (
-        <div className="text-center py-12">
-          <div className="flex justify-center mb-4">
-            <div className="w-20 h-20 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center">
-              <Ticket className="w-10 h-10 text-gray-400 dark:text-gray-500" />
-            </div>
-          </div>
-          <h3 className="text-lg font-semibold text-gray-600 dark:text-gray-300 mb-2">
-            No Bookings Yet
-          </h3>
-          <p className="text-gray-500 dark:text-gray-400 mb-6 max-w-md mx-auto">
-            You haven't made any movie bookings yet. Start exploring our latest movies and book your first show!
-          </p>
-          <Link 
-            href="/movies"
-            className="inline-flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-6 py-3 rounded-lg font-medium transition-colors duration-200"
-          >
-            <Film className="w-5 h-5" />
-            Browse Movies
-          </Link>
-        </div>
-      ) : (
-        <>
-          <div className="space-y-4">
-            {paginatedBookings.map(booking => (
+    <div>
+      <ul className="grid gap-3 md:grid-cols-2">
+        {bookings.slice(0, shown).map((b) => {
+          const start = showStart(b);
+          const seats = seatLabels(b);
+          const movie = b.show?.movie;
+          return (
+            <li key={b.id}>
               <Link
-                href={`/booking/${booking.id}`}
-                key={booking.id}
-                className="block border-b border-background-secondary dark:border-dark-background last:border-0 pb-4 last:pb-0 
-                  hover:bg-gray-50 dark:hover:bg-dark-background/50 transition-colors duration-200 rounded-lg p-3
-                  relative group"
+                href={`/booking/${b.id}`}
+                className={cn(
+                  'group flex gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-3 transition hover:border-white/20 hover:bg-white/[0.06]',
+                  b.bookingStatus === 'CANCELLED' && 'opacity-60',
+                )}
               >
-                <div className="flex flex-col md:flex-row justify-between gap-4">
-                  <div className="group-hover:translate-x-1 transition-transform duration-200">
-                    <h3 className="font-bold text-dark-text dark:text-text">{booking.show?.movie?.title}</h3>
-                    <div className="flex flex-wrap gap-4 mt-2 text-text-secondary dark:text-dark-text-secondary">
-                      <span className="flex items-center gap-1">
-                        <Calendar className="w-4 h-4" />
-                        {formatDate(booking.showDate)}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Clock className="w-4 h-4" />
-                        {booking.show?.showTime ? formatTime(booking.show.showTime) : 'N/A'}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Film className="w-4 h-4" />
-                        {getScreenTypeDisplayName(SCREEN_TYPES.find(screen => screen.screenId === booking.show?.screenId)?.type || '')}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="text-right group-hover:translate-x-[-4px] transition-transform duration-200">
-                    <span className={`inline-block px-3 py-1 rounded-full text-sm ${
-                      booking.bookingStatus === 'CONFIRMED'
-                        ? 'bg-success/10 text-success'
-                        : 'bg-warning/10 text-warning'
-                    }`}>
-                      {booking.bookingStatus.charAt(0).toUpperCase() + booking.bookingStatus.slice(1)}
+                <div className="relative h-[104px] w-[72px] shrink-0 overflow-hidden rounded-lg bg-white/5">
+                  {movie?.posterUrl && <Image src={movie.posterUrl} alt="" fill sizes="72px" className="object-cover" />}
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="line-clamp-1 font-semibold">{movie?.title ?? 'Movie'}</h3>
+                    <span className={cn('shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold capitalize', STATUS[b.bookingStatus])}>
+                      {b.bookingStatus.toLowerCase()}
                     </span>
-                    <p className="mt-2 text-primary font-bold">NPR {booking.totalPrice}</p>
+                  </div>
+                  <p className="mt-1 flex items-center gap-1.5 text-sm text-white/60">
+                    <Clock className="h-3.5 w-3.5" />
+                    {formatShowDate(start)} · {formatShowTime(start)}
+                  </p>
+                  <div className="mt-auto flex items-end justify-between gap-2 pt-2">
+                    <div className="flex flex-wrap gap-1">
+                      {seats.slice(0, 5).map((s) => (
+                        <span key={s} className="rounded-md bg-white/[0.07] px-1.5 py-0.5 text-[11px] font-semibold text-white/80">
+                          {s}
+                        </span>
+                      ))}
+                      {seats.length > 5 && <span className="text-[11px] text-white/50">+{seats.length - 5}</span>}
+                    </div>
+                    <span className="flex items-center gap-1 text-sm font-semibold">
+                      {npr(b.totalPrice)}
+                      <ChevronRight className="h-4 w-4 text-white/40 transition group-hover:translate-x-0.5 group-hover:text-white" />
+                    </span>
                   </div>
                 </div>
               </Link>
-            ))}
-          </div>
-          
-          {totalPages > 1 && (
-            <Pagination
-              currentPage={currentPage}
-              totalPages={totalPages}
-              onPageChange={setCurrentPage}
-            />
-          )}
-        </>
+            </li>
+          );
+        })}
+      </ul>
+      {shown < bookings.length && (
+        <div className="mt-6 text-center">
+          <button
+            onClick={() => setShown((n) => n + PAGE)}
+            className="rounded-full border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-semibold transition hover:bg-white/10"
+          >
+            Show {Math.min(PAGE, bookings.length - shown)} more
+          </button>
+        </div>
       )}
     </div>
   );

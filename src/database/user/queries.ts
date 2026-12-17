@@ -176,11 +176,24 @@ export const updatePassword = async (email: string, password: string) => {
         where: {
             email
         },
+        // A reset code works once.
         data: {
-            password
+            password,
+            otp: null,
+            otpExpiresAt: null
         }
     })
     return user ?? null;
+}
+
+/** Creates the user, or sets their password if they exist. */
+export const upsertUserPassword = async (email: string, fullName: string, password: string) => {
+    return prisma.user.upsert({
+        where: { email },
+        update: { password, otp: null, otpExpiresAt: null },
+        create: { email, fullName, password, role: 'USER' },
+        select: { id: true }
+    })
 }
 
 // New functions for Google OAuth
