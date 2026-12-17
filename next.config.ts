@@ -36,6 +36,17 @@ const nextConfig: NextConfig = {
     minimumCacheTTL: 60 * 60 * 24 * 30,
     unoptimized: process.env.NODE_ENV === 'production',
   },
+  // Old footer slugs, in case anyone bookmarked or indexed them.
+  async redirects() {
+    return [
+      { source: '/about-us', destination: '/about', permanent: true },
+      { source: '/terms---conditions', destination: '/terms', permanent: true },
+      { source: '/terms-and-conditions', destination: '/terms', permanent: true },
+      { source: '/privacy-policy', destination: '/privacy', permanent: true },
+      { source: '/cookies', destination: '/privacy#cookies', permanent: true },
+      { source: '/sitemap', destination: '/sitemap.xml', permanent: true },
+    ];
+  },
   async headers() {
     return [
       {
@@ -61,11 +72,13 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // API responses are per-user (bookings, coupons, sessions): never let a
+        // browser or CDN reuse one for someone else.
         source: '/api/(.*)',
         headers: [
           {
             key: 'Cache-Control',
-            value: 'public, max-age=300, s-maxage=300',
+            value: 'private, no-store',
           },
         ],
       },

@@ -2,6 +2,7 @@ import { MovieWithShows, MovieDetails, Pricing, Showtime, Status, Price, Booking
 import prisma from "@/lib/prisma"; 
 import { Prisma, BookingStatus } from "@prisma/client"; // Import the BookingStatus enum
 import { generateCouponId } from "@/lib/utils";
+import { onCinemaDay } from "@/lib/cinemaTime";
 
 export const createMovie = async (movieDetails: MovieDetails) => {
     const movieData = {
@@ -63,6 +64,14 @@ export const createShow = async (movieId: number, prices: Price[], showtime: Sho
         throw error;
     }
 };
+
+/** A show with what booking needs to check it: its hall and its film. */
+export const fetchShowForBooking = async (showId: number) => {
+    return prisma.show.findUnique({
+        where: { id: showId },
+        include: { screen: true, movie: { include: { shows: { select: { startDate: true, endDate: true, showTime: true } } } } },
+    });
+}
 
 export const fetchShowsByMovieId = async (movieId: number) => {
     const shows = await prisma.show.findMany({
@@ -178,11 +187,11 @@ export const fetchBookings = async () => {
     });
     if (!bookings) return null;
     
-    return bookings.map(booking => ({
+    return bookings.map(({ user: { password: _password, otp: _otp, otpExpiresAt: _otpExpiresAt, ...user }, ...booking }) => ({
         ...booking,
         user: {
-            ...booking.user,
-            contactNumber: booking.user.contactNumber ? Number(booking.user.contactNumber) : null
+            ...user,
+            contactNumber: user.contactNumber ? Number(user.contactNumber) : null
         }
     }));
 }
@@ -289,7 +298,8 @@ export const fetchBookingWithShowById = async(bookingId: string) => {
         include: {
             show: {
                 include: {
-                    movie: true
+                    movie: true,
+                    screen: true
                 }
             }
         }
@@ -297,11 +307,13 @@ export const fetchBookingWithShowById = async(bookingId: string) => {
 
     if (!booking) return null;
 
+    // A show row repeats daily, so the booked day comes from the booking and
+    // the time of day from the show.
     const bookingDetails = {
         movieName: booking.show.movie.title,
-        time: booking.show.showTime,
-        hallNumber: booking.show.screenId,
-        date: booking.show.startDate,
+        time: onCinemaDay(booking.show.showTime, booking.showDate),
+        hallNumber: booking.show.screen?.screenNumber ?? booking.show.screenId,
+        date: booking.showDate,
         posterUrl: booking.show.movie.posterUrl,
         backdropUrl: booking.show.movie.backdropUrl
     };
@@ -372,9 +384,10 @@ export const confirmBooking = async (orderId:string, refId: string) => {
 }
 
 export const fetchCouponByCode = async (code: string) => {
+    // Codes are shown in capitals but people type them any way.
     const coupon = await prisma.coupon.findFirst({
         where: {
-            code: code
+            code: { equals: code.trim(), mode: 'insensitive' }
         }
     })
     return coupon ?? null;
@@ -506,15 +519,32 @@ export const ensureDefaultScreens = async () => {
         { screenNumber: 3, type: 'IMAX' as const, totalSeats: 120 },
     ];
 
-    const screens = await Promise.all(
-        defaults.map((screen) =>
-            prisma.screen.upsert({
+    // One at a time, so a fresh database gets ids in hall order.
+    const screens = [];
+    for (const screen of defaults) {
+        screens.push(
+            await prisma.screen.upsert({
                 where: { screenNumber: screen.screenNumber },
                 update: {},
                 create: screen,
             })
-        )
-    );
+        );
+    }
 
     return screens;
+}
+
+/**
+ * Called right after a sync creates a movie. If an older row with the same
+ * title exists (a concurrent sync got there first), delete the new one and
+ * its shows. Returns true when the new row was removed.
+ */
+export const removeIfDuplicate = async (movieId: number, title: string) => {
+    const older = await prisma.movie.findFirst({
+        where: { id: { lt: movieId }, title: { equals: title.trim(), mode: 'insensitive' } },
+        select: { id: true },
+    });
+    if (!older) return false;
+    await prisma.movie.delete({ where: { id: movieId } });
+    return true;
 }

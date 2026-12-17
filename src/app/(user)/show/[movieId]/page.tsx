@@ -1,6 +1,6 @@
 import BookingWrapper from "@/components/Show/BookingWrapper"
 import { fetchShowsByMovieId } from "@/services/showServices";
-import NoMovieFound from "@/components/NoMovieFound";
+import { notFound } from "next/navigation";
 import { Metadata } from "next";
 
 // Force dynamic rendering to prevent build-time database queries
@@ -68,7 +68,7 @@ const page = async ({params}: {params: Promise<{movieId: number}>}) => {
         console.error('Error fetching movie:', error);
     }
     
-    if (!movie) return <NoMovieFound />
+    if (!movie) notFound();
     return (
         <BookingWrapper movie={movie} />
     )

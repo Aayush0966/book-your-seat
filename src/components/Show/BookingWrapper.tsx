@@ -13,7 +13,12 @@ interface BookingWrapperProps {
 }
 
 const BookingWrapper: React.FC<BookingWrapperProps> = ({ movie }) => {
-  const { step } = useBooking();
+  const { step, startBooking, ready } = useBooking();
+
+  // Restore any saved selection for this film and open the step in the URL.
+  useEffect(() => {
+    startBooking(movie);
+  }, [movie, startBooking]);
 
   // Each step starts at the top of the page.
   useEffect(() => {
@@ -27,11 +32,14 @@ const BookingWrapper: React.FC<BookingWrapperProps> = ({ movie }) => {
         {movie.backdropUrl && <Image src={movie.backdropUrl} alt="" fill priority sizes="100vw" className="object-cover object-[center_20%] opacity-55" />}
         <div className="absolute inset-0 bg-gradient-to-b from-[#0c0708]/60 via-[#0c0708]/75 to-[#0c0708]" />
       </div>
-      <motion.div key={step} className="relative" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
-        {step === 'DateBook' && <DateSelection movie={movie} />}
-        {step === 'SeatBook' && <BookingHall movie={movie} />}
-        {step === 'Payment' && <Payment movie={movie} />}
-      </motion.div>
+      {/* Wait for the saved selection to be restored before showing a step. */}
+      {ready && (
+        <motion.div key={step} className="relative" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }}>
+          {step === 'DateBook' && <DateSelection movie={movie} />}
+          {step === 'SeatBook' && <BookingHall movie={movie} />}
+          {step === 'Payment' && <Payment movie={movie} />}
+        </motion.div>
+      )}
     </div>
   );
 };
