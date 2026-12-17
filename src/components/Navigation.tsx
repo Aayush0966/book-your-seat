@@ -24,6 +24,7 @@ const Navigation = () => {
   const { status } = useSession();
   const signedIn = status === 'authenticated';
   const signInHref = `/auth?callbackUrl=${encodeURIComponent(pathname || '/home')}`;
+  const isActive = (path: string) => pathname === path || (!!pathname && pathname.startsWith(path + '/'));
   const navItems: NavItem[] = [
     {name:'Home', path:'/home'},
     {name: 'Contact', path: '/contact'},
@@ -40,10 +41,11 @@ const Navigation = () => {
     const handleScroll = () => {
       setScrolled(window.scrollY > 20);
     };
-
-    window.addEventListener('scroll', handleScroll);
+    // Pages can open already scrolled (Back, anchors, restored scroll).
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  }, [pathname]);
 
   return (
     <header className={`w-full fixed top-0 z-50 text-white transition-all duration-300 ${
@@ -78,24 +80,25 @@ const Navigation = () => {
                 href={item.path}
                 prefetch={true}
                 onMouseEnter={() => handleNavItemHover(item.path)}
+                aria-current={isActive(item.path) ? 'page' : undefined}
                 className={`relative text-white/80 hover:text-white group px-2 py-2 ${
-                  pathname === item.path ? 'text-primary' : ''
+                  isActive(item.path) ? 'text-primary' : ''
                 }`}
               >
-                <span className={`relative z-10 transition-colors duration-300 group-hover:text-primary ${
-                  pathname === item.path ? 'text-primary' : ''
+                <span className={`relative z-10 transition-colors duration-300 ${
+                  isActive(item.path) ? 'text-primary' : 'group-hover:text-white'
                 }`}>
                   {item.name}
                 </span>
                 <span
                   className={`absolute bottom-0 left-0 h-0.5 bg-primary rounded-full transition-all duration-300 ${
-                    pathname === item.path ? 'w-full opacity-100' : 'w-0 opacity-0 group-hover:w-full group-hover:opacity-100'
+                    isActive(item.path) ? 'w-full opacity-100' : 'w-0 opacity-0'
                   }`}
                   aria-hidden="true"
                 />
                 <span
                   className={`absolute inset-0 w-full h-full bg-primary/5 rounded-lg transition-transform duration-300 ${
-                    pathname === item.path ? 'scale-100' : 'scale-0 group-hover:scale-100'
+                    isActive(item.path) ? 'scale-100' : 'scale-0'
                   }`}
                   aria-hidden="true"
                 />
@@ -103,8 +106,11 @@ const Navigation = () => {
             ))}
           </div>
 
-          <div className="hidden md:flex items-center space-x-4">
-            {signedIn ? (
+          <div className="hidden md:flex min-w-[84px] items-center justify-end space-x-4">
+            {status === 'loading' ? (
+              // Same footprint as the button, so nothing jumps when the session arrives.
+              <span className="h-9 w-[84px] animate-pulse rounded-full bg-white/10" aria-hidden="true" />
+            ) : signedIn ? (
               <ProfileDropdown />
             ) : (
               <Link href={signInHref} className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-black transition hover:bg-white/90">
@@ -142,7 +148,7 @@ const Navigation = () => {
                 prefetch={true}
                 onMouseEnter={() => handleNavItemHover(item.path)}
                 className={`block px-4 py-2 rounded-lg transition-all duration-300 relative overflow-hidden group ${
-                  pathname === item.path
+                  isActive(item.path)
                     ? 'text-primary bg-primary/5'
                     : 'text-white/80 hover:text-white hover:bg-white/5'
                 }`}
@@ -150,14 +156,14 @@ const Navigation = () => {
               >
                 <span className="relative z-10">{item.name}</span>
                 <div className={`absolute inset-0 bg-primary/5 transform transition-transform duration-300 ${
-                  pathname === item.path
+                  isActive(item.path)
                     ? 'translate-x-0'
                     : '-translate-x-full group-hover:translate-x-0'
                 }`} />
               </Link>
             ))}
 
-            {signedIn ? (
+            {status === 'loading' ? null : signedIn ? (
               <>
                 <Link href="/profile" onClick={() => setMobileDropdown(false)} className="block px-4 py-2 rounded-lg text-white/80 hover:text-white hover:bg-white/5">
                   My bookings

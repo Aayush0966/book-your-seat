@@ -17,6 +17,8 @@ export interface Movie {
     ageRating: string,
     casts: JsonValue;
     status: Status;
+    /** When a coming-soon film opens (release day or first show, whichever is later). */
+    opensAt?: number;
     createdAt: Date;
     updatedAt: Date;
 }

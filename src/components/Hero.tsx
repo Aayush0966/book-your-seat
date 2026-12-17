@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Clock, Ticket, Info } from "lucide-react";
+import { Clock, Ticket, Film } from "lucide-react";
 import { Movie } from "@/types/movie";
 import { formatRuntime, genreList } from "@/lib/movieFormat";
 
@@ -64,7 +64,7 @@ const Hero = ({ activeShows }: HeroProps) => {
             </motion.div>
           </motion.div>
         </AnimatePresence>
-        <div className="absolute inset-0 bg-gradient-to-r from-[#0c0708] via-[#0c0708]/70 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#0c0708] via-[#0c0708]/75 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#0c0708] via-[#0c0708]/30 to-[#0c0708]/40" />
 
         {/* Copy */}
@@ -74,10 +74,11 @@ const Hero = ({ activeShows }: HeroProps) => {
               <motion.div
                 key={movie.id}
                 className="max-w-2xl text-white"
-                initial={{ opacity: 0, y: 24 }}
+                // Quick swap: the old copy shouldn't linger at half opacity.
+                initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -12 }}
-                transition={{ duration: 0.55, ease: "easeOut" }}
+                exit={{ opacity: 0, transition: { duration: 0.12 } }}
+                transition={{ duration: 0.3, ease: "easeOut" }}
               >
                 <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold tracking-wide text-white/90 backdrop-blur">
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-primary" />
@@ -103,13 +104,13 @@ const Hero = ({ activeShows }: HeroProps) => {
                     <Ticket className="h-5 w-5" />
                     Book tickets
                   </Link>
-                  <Link
-                    href={`/show/${movie.id}`}
-                    className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/5 px-6 py-3 font-semibold text-white backdrop-blur transition hover:bg-white/15"
+                  <a
+                    href="#movies"
+                    className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/30 px-6 py-3 font-semibold text-white backdrop-blur transition hover:bg-white/15"
                   >
-                    <Info className="h-5 w-5" />
-                    Showtimes &amp; details
-                  </Link>
+                    <Film className="h-5 w-5" />
+                    All films
+                  </a>
                 </div>
               </motion.div>
             </AnimatePresence>

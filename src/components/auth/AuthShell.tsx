@@ -1,6 +1,6 @@
 'use client';
 
-import { ReactNode, useEffect, useState } from 'react';
+import { ReactNode, useEffect, useId, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
@@ -122,6 +122,7 @@ export function Field({
   error,
   ...input
 }: React.ComponentProps<'input'> & { label: string; icon: React.ElementType; trailing?: ReactNode; error?: string }) {
+  const errorId = useId();
   return (
     <label className="block">
       <span className="mb-1.5 block text-[13px] font-medium text-white/70">{label}</span>
@@ -130,11 +131,16 @@ export function Field({
         <input
           {...input}
           aria-invalid={!!error || undefined}
+          aria-describedby={error ? errorId : undefined}
           className="h-12 w-full rounded-xl border border-white/10 bg-white/[0.04] pl-11 pr-11 text-[15px] text-white outline-none transition placeholder:text-white/30 focus:border-primary/70 focus:bg-white/[0.06] focus:ring-4 focus:ring-primary/15 disabled:opacity-60 aria-[invalid]:border-primary"
         />
         {trailing && <span className="absolute right-1.5 top-1/2 -translate-y-1/2">{trailing}</span>}
       </span>
-      {error && <span className="mt-1.5 block text-xs text-[#ff8a7d]">{error}</span>}
+      {error && (
+        <span id={errorId} className="mt-1.5 block text-xs text-[#ff8a7d]">
+          {error}
+        </span>
+      )}
     </label>
   );
 }

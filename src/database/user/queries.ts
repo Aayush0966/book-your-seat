@@ -152,7 +152,8 @@ export const fetchAllUsers = async () => {
     })
     if (!users) return null;
     
-    return users.map(user => ({
+    // Never hand password hashes or OTPs to the dashboard.
+    return users.map(({ password: _password, otp: _otp, otpExpiresAt: _otpExpiresAt, ...user }) => ({
         ...user,
         contactNumber: user.contactNumber ? Number(user.contactNumber) : null
     }));

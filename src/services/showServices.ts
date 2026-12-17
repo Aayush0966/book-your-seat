@@ -2,6 +2,10 @@ import {Booking, BookingRequest, MovieDetails, SeatWithPrice, Showtime, Status, 
 import * as showQueries from "@/database/shows/queries"
 import { auth } from "@/auth";
 import { generateBookingId, generateTicketId } from "@/lib/utils";
+import { dedupeMovies, effectiveStatus, isSensibleShowtime, sanitiseMovie } from "@/lib/catalog";
+import { cinemaDayStart, onCinemaDay } from "@/lib/cinemaTime";
+import { pricesForShow, seatPrice } from "@/lib/pricing";
+import { SEATS_PER_ROW, tierForRow } from "@/lib/hallGeometry";
 
 
 export const addMovieAndShow = async (movieDetails: MovieDetails) => {
@@ -66,12 +70,14 @@ export const addMovieAndShow = async (movieDetails: MovieDetails) => {
 
 
 export const fetchShowsByMovieId = async (movieId: number) => {
+    if (!Number.isInteger(movieId) || movieId <= 0) return null;
     try {
         const movie = await showQueries.fetchMovieWithShowsById(movieId)
         if (!movie) return null;
-        return movie
+        return sanitiseMovie(movie, Math.floor(Date.now() / 1000));
     } catch (error) {
         console.log("Something went wrong: ", error)
+        return null;
     }
 }
 
@@ -100,10 +106,12 @@ export const fetchMovies = async (status: Status) => {
             })
         );
         
-        const filteredMovies = moviesWithShows.filter(movie => {
-            return movie?.shows.some(show => show.endDate > currentTimestamp);
-        });
-        return filteredMovies;
+        const cleaned = moviesWithShows
+            .filter((movie): movie is NonNullable<typeof movie> => !!movie)
+            .map((movie) => sanitiseMovie(movie, currentTimestamp));
+        return dedupeMovies(cleaned).filter(movie =>
+            movie.status === status && movie.shows.some(show => show.endDate > currentTimestamp)
+        );
     } catch (error) {
         console.error('Error fetching movies with shows:', error);
         throw error;
@@ -116,20 +124,66 @@ export const fetchMovies = async (status: Status) => {
 export const fetchHomeMovies = async () => {
     const nowTs = Math.floor(Date.now() / 1000);
     const movies = await showQueries.fetchHomeCatalog();
-    const displayable = (movies ?? []).filter((movie) =>
-        movie?.shows.some((show) => show.endDate > nowTs)
+    // Clean-up first (placeholder credits, bad showtimes, status from dates),
+    // then one card per film, then only films with a show still to come.
+    const cleaned = (movies ?? []).map((movie) => sanitiseMovie(movie, nowTs));
+    const displayable = dedupeMovies(
+        cleaned.filter((movie) => movie.shows.some((show) => show.endDate > nowTs))
     );
     return {
-        active: displayable.filter((movie) => movie.status === 'ACTIVE'),
-        upcoming: displayable.filter((movie) => movie.status === 'UPCOMING'),
+        // Newest releases first; coming-soon films in the order they open.
+        active: displayable.filter((movie) => movie.status === 'ACTIVE').sort((a, b) => b.releaseDate - a.releaseDate),
+        upcoming: displayable.filter((movie) => movie.status === 'UPCOMING').sort((a, b) => (a.opensAt ?? a.releaseDate) - (b.opensAt ?? b.releaseDate)),
     };
 };
 
 export const bookShow = async (bookingDetails: BookingRequest) => {
     const session = await auth();
-    
+    if (!session?.user?.id) {
+        return { success: false, error: "Please sign in to book." };
+    }
+
     await showQueries.cancelExpiredPendingBookings();
-    
+
+    // Check the request against the show itself instead of trusting the
+    // browser: the showtime must be one this show really has, the film must
+    // be out, and every price comes from the show's own price list.
+    const show = await showQueries.fetchShowForBooking(bookingDetails.showId);
+    if (!show) {
+        return { success: false, error: "This showtime no longer exists." };
+    }
+    const now = Math.floor(Date.now() / 1000);
+    const day = cinemaDayStart(bookingDetails.selectedTime);
+    const inRun = day >= cinemaDayStart(show.startDate) && day <= cinemaDayStart(show.endDate);
+    if (
+        !inRun ||
+        bookingDetails.showDate !== day ||
+        onCinemaDay(show.showTime, day) !== bookingDetails.selectedTime ||
+        !isSensibleShowtime(show.showTime) ||
+        bookingDetails.selectedTime <= now
+    ) {
+        return { success: false, error: "That showtime isn't available. Please pick another." };
+    }
+    if (effectiveStatus(show.movie, now) !== "ACTIVE") {
+        return { success: false, error: "Tickets for this film aren't on sale yet." };
+    }
+
+    const prices = pricesForShow(show);
+    const rows = Math.ceil(show.screen.totalSeats / SEATS_PER_ROW);
+    const seatIds = bookingDetails.seatsBooked.map((s) => s.seat);
+    const validSeat = (id: string) => {
+        const m = /^(platinum|gold|silver)\/([A-Z])-(\d{1,2})$/.exec(id);
+        if (!m) return false;
+        const row = m[2].charCodeAt(0) - 65;
+        // The tier in the id must be the tier of that row, or the price would be wrong.
+        return row < rows && tierForRow(row, rows) === m[1] && Number(m[3]) >= 1 && Number(m[3]) <= SEATS_PER_ROW;
+    };
+    if (new Set(seatIds).size !== seatIds.length || !seatIds.every(validSeat) || seatIds.some((id) => seatPrice(id, prices) <= 0)) {
+        return { success: false, error: "Some of those seats aren't valid. Please pick them again." };
+    }
+    bookingDetails.seatsBooked = seatIds.map((seat) => ({ seat, price: seatPrice(seat, prices) }));
+    const subtotal = bookingDetails.seatsBooked.reduce((t, s) => t + s.price, 0);
+
     const seatsCount = bookingDetails.seatsBooked.length;
     
     // Check each seat individually to provide specific error messages
@@ -180,13 +234,21 @@ export const bookShow = async (bookingDetails: BookingRequest) => {
             };
         }
         
-        // Update coupon usage count only if coupon is valid
-        await showQueries.updateCouponUseCount(coupon.id);
     }
+
+    // Same rounding as the checkout page shows.
+    const discount = coupon ? Math.floor(subtotal * (coupon.discount / 100)) : 0;
+    const total = subtotal - discount;
+    if (Math.abs(total - bookingDetails.totalPrice) > 0.01) {
+        return { success: false, error: "Prices have changed since you picked your seats. Please check the total and try again." };
+    }
+    bookingDetails.totalPrice = total;
+    bookingDetails.discount = discount;
+    if (coupon) await showQueries.updateCouponUseCount(coupon.id);
 
     const bookingDetail: Booking = {
         id: generateBookingId(),
-        userId: session?.user?.id ? parseInt(session.user.id) : 0,
+        userId: parseInt(session.user.id),
         showId: bookingDetails.showId,
         showDate: bookingDetails.showDate,
         seatsCount,

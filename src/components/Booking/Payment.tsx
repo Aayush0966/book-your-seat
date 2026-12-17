@@ -9,10 +9,13 @@ import {
   CheckCircle,
   RefreshCw,
   Tag,
+  Timer,
   X
 } from "lucide-react";
-import { formatCurrency, formatTime, getTotalPrice } from "@/lib/utils";
-import { BookingRequest, Coupon, MovieWithShows, Price } from "@/types/movie";
+import { formatCurrency, getScreenTypeDisplayName } from "@/lib/utils";
+import { BookingRequest, MovieWithShows } from "@/types/movie";
+import { formatCinemaDate, formatCinemaTime } from "@/lib/cinemaTime";
+import { pricesForShow, seatPrice, TIER_LABEL } from "@/lib/pricing";
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { useRouter } from 'next/navigation';
@@ -20,7 +23,7 @@ import Image from 'next/image';
 import BookingSteps from './BookingSteps';
 
 const Payment = ({ movie }: { movie: MovieWithShows }) => {
-  const { selectedShow, selectedSeats, setStep, selectedDate } = useBooking();
+  const { selectedShow, selectedSeats, setStep, selectedDate, clearDraft } = useBooking();
   const [selectedMethod, setSelectedMethod] = useState<'ESEWA' | 'KHALTI' | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -28,11 +31,11 @@ const Payment = ({ movie }: { movie: MovieWithShows }) => {
   const [discount, setDiscount] = useState<number>(0);
   const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
-  
-  const seatPrices = Array.isArray(selectedShow?.pricing) 
-    ? (selectedShow.pricing as Price[]).find((price: Price) => price.screenId === selectedShow.screenId)?.prices 
-    : null;
-  const originalAmount = seatPrices ? getTotalPrice(selectedSeats, seatPrices) : 0;
+  const [couponError, setCouponError] = useState('');
+  const [bookingError, setBookingError] = useState('');
+
+  const seatPrices = pricesForShow(selectedShow);
+  const originalAmount = selectedSeats.reduce((t, seat) => t + seatPrice(seat, seatPrices), 0);
   const totalAmount = originalAmount - discount;
   const router = useRouter();
 
@@ -41,29 +44,34 @@ const Payment = ({ movie }: { movie: MovieWithShows }) => {
   }, []);
 
   const handleCouponApply = async () => {
-    if (!couponCode.trim()) {
-      toast.error("Please enter a coupon code");
+    const code = couponCode.trim();
+    if (!code) {
+      setCouponError('Enter a coupon code first.');
       return;
     }
 
     setIsApplyingCoupon(true);
+    setCouponError('');
     try {
-      const response = await axios.get(`/api/coupons/validate?code=${encodeURIComponent(couponCode.trim())}`)
-      if (response.status == 200) {
-        const discount  = response.data.discount;
-        const discountAmount = Math.floor(originalAmount * (discount / 100));
-        setDiscount(discountAmount)
-        setAppliedCoupon(couponCode)
-        toast.success("Coupon applied!");
-      } else {
-        toast.error("Invalid coupon code. Please try again.");
-      }
+      const response = await axios.get(`/api/coupons/validate?code=${encodeURIComponent(code)}`);
+      const percent = Number(response.data?.discount);
+      if (!Number.isFinite(percent) || percent <= 0) throw new Error('bad response');
+      setDiscount(Math.floor(originalAmount * (percent / 100)));
+      setAppliedCoupon(code.toUpperCase());
+      toast.success(`Coupon applied: ${percent}% off`);
     } catch (error) {
-      if (axios.isAxiosError(error)) {
-      toast.error(error.response?.data.error || "Error validating coupon. Please try again.");
-      } else {
-      toast.error("Internal Server Error. Please try again later.");
-      }
+      // Shown under the field, where you're looking, not only as a toast.
+      const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+      const serverMessage = axios.isAxiosError(error) ? error.response?.data?.error : undefined;
+      setCouponError(
+        status === 404
+          ? serverMessage === 'Coupon has expired'
+            ? `${code.toUpperCase()} has expired.`
+            : `${code.toUpperCase()} isn't a valid coupon code.`
+          : status === 401
+            ? 'Your session has ended. Sign in again to use a coupon.'
+            : 'We couldn’t check that coupon right now. Please try again.',
+      );
     } finally {
       setIsApplyingCoupon(false);
     }
@@ -81,12 +89,9 @@ const Payment = ({ movie }: { movie: MovieWithShows }) => {
     
     setIsProcessing(true);
     try {
-      const seatsWithPrices = selectedSeats.map((seat) => {
-        const [category, seatNumber] = seat.split('/');
-        const seatPrice = seatPrices && seatPrices[category as keyof typeof seatPrices] || 0;
-        return { seat, price: seatPrice };
-      });
-      
+      setBookingError('');
+      const seatsWithPrices = selectedSeats.map((seat) => ({ seat, price: seatPrice(seat, seatPrices) }));
+
       const bookingDetails: BookingRequest = {
         showId: selectedShow!.id,
         selectedTime: selectedShow?.showTime!,
@@ -100,18 +105,17 @@ const Payment = ({ movie }: { movie: MovieWithShows }) => {
       };
 
       const response = await axios.post('/api/booking', bookingDetails);
-      if (response.status === 200) {
+      if (response.status === 200 && response.data.paymentUrl) {
+        clearDraft();
         window.location.href = response.data.paymentUrl;
+        return; // keep the button busy while the provider's page loads
       }
+      setBookingError('We couldn’t start the payment. Please try again.');
     } catch (error) {
-      if (axios.isAxiosError(error)) {
-        toast.error(error.response?.data.error || "Error processing payment");
-      } else {
-        toast.error("Internal Server Error. Please try again later.");
-      }
-    } finally {
-      setIsProcessing(false);
+      const message = axios.isAxiosError(error) ? error.response?.data?.error : null;
+      setBookingError(message || 'We couldn’t start the payment. Please try again.');
     }
+    setIsProcessing(false);
   };
 
   if (!mounted) return null;
@@ -189,9 +193,14 @@ const Payment = ({ movie }: { movie: MovieWithShows }) => {
                   type="text"
                   placeholder="e.g. WELCOME10"
                   value={couponCode}
-                  onChange={(e) => setCouponCode(e.target.value)}
+                  onChange={(e) => {
+                    setCouponCode(e.target.value);
+                    if (couponError) setCouponError('');
+                  }}
                   aria-label="Coupon code"
-                  className="h-11 min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.04] px-4 text-sm uppercase text-white outline-none transition placeholder:normal-case placeholder:text-white/30 focus:border-primary/70 focus:ring-4 focus:ring-primary/15"
+                  aria-invalid={!!couponError}
+                  aria-describedby={couponError ? 'coupon-error' : undefined}
+                  className="h-11 min-w-0 flex-1 rounded-full border border-white/10 bg-white/[0.04] px-4 text-sm uppercase aria-[invalid=true]:border-primary text-white outline-none transition placeholder:normal-case placeholder:text-white/30 focus:border-primary/70 focus:ring-4 focus:ring-primary/15"
                 />
                 <button
                   type="submit"
@@ -202,6 +211,11 @@ const Payment = ({ movie }: { movie: MovieWithShows }) => {
                   Apply
                 </button>
               </form>
+            )}
+            {couponError && (
+              <p id="coupon-error" role="alert" className="mt-2 pl-4 text-sm text-[#ff8a7d]">
+                {couponError}
+              </p>
             )}
           </section>
         </div>
@@ -217,25 +231,30 @@ const Payment = ({ movie }: { movie: MovieWithShows }) => {
               <h2 className="text-xl font-bold leading-tight">{movie?.title}</h2>
               <p className="mt-2 flex items-center gap-1.5 text-sm text-white/60">
                 <CalendarDays className="h-3.5 w-3.5" />
-                {selectedDate?.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+                {selectedDate && formatCinemaDate(Math.floor(selectedDate.getTime() / 1000), { withYear: true })}
               </p>
               <p className="mt-1 flex items-center gap-1.5 text-sm text-white/60">
                 <Clock className="h-3.5 w-3.5" />
-                {selectedShow && formatTime(selectedShow.showTime)} · Hall {selectedShow?.screen?.screenNumber ?? ''}
+                {selectedShow && `${formatCinemaTime(selectedShow.showTime)} · Hall ${selectedShow.screen?.screenNumber ?? ''}`}
               </p>
+              {selectedShow?.screen?.type && (
+                <span className="mt-2 inline-block rounded-md border border-white/15 bg-white/5 px-2 py-0.5 text-[11px] font-semibold text-white/80">
+                  {getScreenTypeDisplayName(selectedShow.screen.type)}
+                </span>
+              )}
             </div>
           </div>
 
           <ul className="mt-5 space-y-2 border-t border-white/10 pt-5 text-sm">
             {selectedSeats.map((seat) => {
               const [category, seatNumber] = seat.split('/');
-              const price = (seatPrices && seatPrices[category as keyof typeof seatPrices]) || 0;
+              const price = seatPrice(seat, seatPrices);
               return (
                 <li key={seat} className="flex items-center justify-between">
                   <span className="flex items-center gap-2">
                     <i className="h-2.5 w-2.5 rounded-sm" style={{ background: tierTone[category] }} />
-                    Seat {seatNumber.replace('-', '')}
-                    <span className="capitalize text-white/45">{category}</span>
+                    {`Seat ${seatNumber.replace('-', '')}`}
+                    <span className="text-white/45">{TIER_LABEL[category as keyof typeof TIER_LABEL] ?? category}</span>
                   </span>
                   {formatCurrency(price)}
                 </li>
@@ -244,22 +263,38 @@ const Payment = ({ movie }: { movie: MovieWithShows }) => {
           </ul>
 
           <div className="mt-4 space-y-2 border-t border-dashed border-white/20 pt-4 text-sm">
+            <div className="flex justify-between text-white/60">
+              <span>{`Tickets (${selectedSeats.length})`}</span>
+              {formatCurrency(originalAmount)}
+            </div>
             {discount > 0 && (
-              <>
-                <div className="flex justify-between text-white/60">
-                  <span>Subtotal</span>
-                  {formatCurrency(originalAmount)}
-                </div>
-                <div className="flex justify-between text-emerald-300">
-                  <span>Discount</span>−{formatCurrency(discount)}
-                </div>
-              </>
+              <div className="flex justify-between text-emerald-300">
+                <span>{`Coupon ${appliedCoupon ?? ''}`}</span>−{formatCurrency(discount)}
+              </div>
             )}
-            <div className="flex items-baseline justify-between">
-              <span>Total</span>
+            <div className="flex justify-between text-white/60">
+              <span>Booking fee</span>
+              {formatCurrency(0)}
+            </div>
+            <div className="flex items-baseline justify-between pt-1">
+              <span>
+                Total
+                <span className="block text-xs text-white/45">Includes all taxes</span>
+              </span>
               <b className="text-2xl tracking-tight">{formatCurrency(totalAmount)}</b>
             </div>
           </div>
+
+          <p className="mt-4 flex items-start gap-2 rounded-2xl bg-white/[0.03] p-3 text-xs leading-relaxed text-white/55">
+            <Timer className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+            When you press Pay, these seats are held for you for 30 minutes while you finish on the provider&apos;s page.
+          </p>
+
+          {bookingError && (
+            <p id="booking-error" role="alert" className="mt-4 rounded-2xl border border-primary/30 bg-primary/10 p-3 text-sm text-[#ffb3aa]">
+              {bookingError}
+            </p>
+          )}
 
           <button
             onClick={() => handleBooking()}

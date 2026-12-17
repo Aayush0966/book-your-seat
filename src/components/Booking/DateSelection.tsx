@@ -1,146 +1,122 @@
 import { ArrowRight, Box, Monitor, Timer } from 'lucide-react';
 import DateTimeSelector from '../Show/DateTimeSelector';
 import ShowInfo from '../Show/showInfo';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { cn, SCREEN_TYPES, getScreenTypeDisplayName } from '@/lib/utils';
 import { useBooking } from '@/context/bookingContext';
 import { useSession } from 'next-auth/react';
 import toast from 'react-hot-toast';
 import { MovieWithShows, Show, ScreenType } from '@/types/movie';
 import BookingSteps from './BookingSteps';
+import { cinemaDayStart, DAY_SEC, nowSec, onCinemaDay } from '@/lib/cinemaTime';
+import { formatRs, pricesForShow } from '@/lib/pricing';
+import { formatReleaseDate } from '@/lib/movieFormat';
 
-interface DateRange {
-  date: Date;
-  isSelected: boolean;
-  isToday: boolean;
-}
-
-const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-
-/** The show's time of day, moved onto `date`. */
-const atDay = (showTime: number, date: Date) => {
-  const t = new Date(showTime * 1000);
-  const d = new Date(date);
-  d.setHours(t.getHours(), t.getMinutes(), 0, 0);
-  return d;
+/** Cinema days (Unix seconds at Nepal midnight) a show row runs on, from today. */
+const showDays = (show: Show, today: number) => {
+  const days: number[] = [];
+  for (let d = Math.max(cinemaDayStart(show.startDate), today); d <= cinemaDayStart(show.endDate); d += DAY_SEC) days.push(d);
+  return days;
 };
 
 const DateSelection = ({ movie }: { movie: MovieWithShows }) => {
-  const { setStep, setSelectedShow, selectedDate, setSelectedDate } = useBooking();
+  const { setStep, selectedShow, setSelectedShow, selectedDate, setSelectedDate, format, setFormat, setSelectedSeats, saveDraft } = useBooking();
   const { status: sessionStatus } = useSession();
-  const [dateRange, setDateRange] = useState<DateRange[]>([]);
-  const [availableShows, setAvailableShows] = useState<Show[]>([]);
-  const [selectedTime, setSelectedTime] = useState<number>();
-  const [selectedScreenType, setSelectedScreenType] = useState<string>('STANDARD');
-  const [error, setError] = useState('');
-  const [availableScreenTypes, setAvailableScreenTypes] = useState<ScreenType[]>([]);
+  const [selectedTime, setSelectedTime] = useState<number | undefined>(selectedShow?.showTime);
 
-  // Every day from today on that falls inside at least one show's run.
-  useEffect(() => {
-    if (!movie?.shows.length) return;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const days = new Set<number>();
-    for (const show of movie.shows) {
-      const start = new Date(show.startDate * 1000);
-      const end = new Date(show.endDate * 1000);
-      start.setHours(0, 0, 0, 0);
-      end.setHours(0, 0, 0, 0);
-      for (const d = new Date(Math.max(start.getTime(), today.getTime())); d <= end; d.setDate(d.getDate() + 1)) days.add(d.getTime());
-    }
-    setDateRange(
-      [...days]
-        .sort((a, b) => a - b)
-        .map((t) => {
-          const date = new Date(t);
-          return { date, isSelected: !!selectedDate && sameDay(date, selectedDate), isToday: t === today.getTime() };
-        }),
-    );
-  }, [movie, selectedDate]);
+  const today = cinemaDayStart(nowSec());
+  const dayOf = (d: Date | null) => (d ? cinemaDayStart(Math.floor(d.getTime() / 1000)) : null);
+  const selectedDay = dayOf(selectedDate);
 
-  // Formats this film is playing in; fall back to the first one available.
-  useEffect(() => {
-    if (!movie) return;
-    const types = [...new Set(movie.shows.map((s) => s.screen?.type).filter(Boolean))] as ScreenType[];
-    setAvailableScreenTypes(types);
-    if (types.length && !types.includes(selectedScreenType as ScreenType)) setSelectedScreenType(types[0]);
-  }, [movie, selectedScreenType]);
+  // Formats this film is playing in, in Standard → 3D → IMAX order.
+  const formats = useMemo(() => {
+    const types = new Set(movie.shows.map((s) => s.screen?.type).filter(Boolean));
+    return SCREEN_TYPES.filter((s) => types.has(s.type as ScreenType));
+  }, [movie]);
+  const activeFormat = format && formats.some((f) => f.type === format) ? format : formats[0]?.type ?? null;
 
-  const updateAvailableShows = (date: Date | null, screenType: string) => {
-    if (!date || !movie) return setAvailableShows([]);
-    const day = new Date(date);
-    day.setHours(0, 0, 0, 0);
-    const now = Date.now();
-    const shows = movie.shows
-      .filter((show) => {
-        if (show.screen?.type !== screenType) return false;
-        const start = new Date(show.startDate * 1000).setHours(0, 0, 0, 0);
-        const end = new Date(show.endDate * 1000).setHours(23, 59, 59, 999);
-        if (day.getTime() < start || day.getTime() > end) return false;
-        // Today, only shows that haven't started.
-        return atDay(show.showTime, day).getTime() > now;
-      })
-      .map((show) => ({ ...show, showTime: Math.floor(atDay(show.showTime, day).getTime() / 1000) }))
+  // Showtimes for a format on a day, with the time moved onto that day.
+  const showsOn = (day: number | null, screenType: string | null) => {
+    if (day == null || !screenType) return [];
+    const now = nowSec();
+    return movie.shows
+      .filter((show) => show.screen?.type === screenType && showDays(show, today).includes(day))
+      .map((show) => ({ ...show, showTime: onCinemaDay(show.showTime, day) }))
+      .filter((show) => show.showTime > now)
       .sort((a, b) => a.showTime - b.showTime);
-    setAvailableShows(shows);
-    setError(shows.length ? '' : `No ${getScreenTypeDisplayName(screenType)} shows left on this day. Try another day or format.`);
   };
 
-  useEffect(() => {
-    if (selectedDate) updateAvailableShows(selectedDate, selectedScreenType);
+  // Days from today that still have a showtime in the chosen format.
+  const dateRange = useMemo(() => {
+    const days = new Set<number>();
+    movie.shows.forEach((show) => {
+      if (show.screen?.type === activeFormat) showDays(show, today).forEach((d) => days.add(d));
+    });
+    return [...days]
+      .filter((d) => showsOn(d, activeFormat).length > 0)
+      .sort((a, b) => a - b)
+      .map((d) => ({ date: new Date(d * 1000), isSelected: d === selectedDay, isToday: d === today }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedDate, selectedScreenType]);
+  }, [movie, activeFormat, selectedDay, today]);
 
-  const handleDateSelect = (date: Date) => {
-    setSelectedDate(date);
-    setError('');
-    setSelectedTime(undefined);
-    updateAvailableShows(date, selectedScreenType);
-  };
+  const availableShows = showsOn(selectedDay, activeFormat);
+  const error =
+    selectedDay != null && !availableShows.length
+      ? `No ${getScreenTypeDisplayName(activeFormat ?? '')} shows left on this day. Try another day or format.`
+      : '';
 
-  // Open on the first day that still has a showtime, instead of an empty
-  // "select a date" prompt.
-  const autoPicked = useRef(false);
+  // Open on the first day with a showtime instead of an empty prompt, and
+  // move off a saved day that no longer has shows in this format.
   useEffect(() => {
-    if (autoPicked.current || selectedDate || movie?.status !== 'ACTIVE' || !dateRange.length) return;
-    const now = Date.now();
-    const hasShowOn = (day: Date) =>
-      movie.shows.some((show) => {
-        if (show.screen?.type && show.screen.type !== selectedScreenType) return false;
-        const start = new Date(show.startDate * 1000);
-        start.setHours(0, 0, 0, 0);
-        if (day < start || day > new Date(show.endDate * 1000)) return false;
-        return atDay(show.showTime, day).getTime() > now;
-      });
-    autoPicked.current = true;
-    handleDateSelect((dateRange.find((d) => hasShowOn(d.date)) ?? dateRange[0]).date);
+    if (movie.status !== 'ACTIVE' || !dateRange.length) return;
+    if (selectedDay == null || !dateRange.some((d) => d.isSelected)) {
+      setSelectedDate(dateRange[0].date);
+      setSelectedTime(undefined);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dateRange]);
 
-  const handleScreenTypeChange = (screenType: string) => {
-    setSelectedScreenType(screenType);
+  const handleDateSelect = (date: Date) => {
+    setSelectedDate(date);
     setSelectedTime(undefined);
-    if (selectedDate) updateAvailableShows(selectedDate, screenType);
+  };
+
+  const handleFormatChange = (screenType: string) => {
+    setFormat(screenType);
+    setSelectedTime(undefined);
   };
 
   const handleBook = () => {
-    // Browsing is open to everyone; choosing seats needs an account.
+    const show = availableShows.find((s) => s.showTime === selectedTime);
+    if (!show) return;
+    // A different showtime means a different hall map: start the seats afresh.
+    if (!selectedShow || selectedShow.id !== show.id || selectedShow.showTime !== show.showTime) setSelectedSeats([]);
+    setSelectedShow(show);
+
+    // Browsing is open to everyone; choosing seats needs an account. Save the
+    // choice first so it's all still here after signing in.
     if (sessionStatus === 'unauthenticated') {
+      saveDraft({ format: activeFormat, date: selectedDay, showId: show.id, showTime: show.showTime, seats: [] });
       toast('Sign in (or use the demo account) to choose your seats');
-      window.location.href = `/auth?callbackUrl=${encodeURIComponent(window.location.pathname)}`;
+      const back = `/show/${movie.id}?step=seats`;
+      window.location.href = `/auth?callbackUrl=${encodeURIComponent(back)}`;
       return;
     }
-    // Shows listed for the chosen date carry that date's showTime.
-    const show = availableShows.find((s) => s.screen?.type === selectedScreenType && s.showTime === selectedTime);
-    if (show) setSelectedShow(show);
     setStep('SeatBook');
   };
 
   const pill = (active: boolean) =>
     cn(
-      'rounded-full border px-5 py-2.5 text-sm font-semibold transition',
+      'flex flex-col items-start rounded-2xl border px-5 py-2.5 text-left text-sm font-semibold transition',
       active ? 'border-primary bg-primary text-white shadow-lg shadow-primary/25' : 'border-white/10 bg-white/[0.04] text-white/75 hover:border-white/25 hover:text-white',
     );
+
+  // Lowest seat price per format, so the price is visible before choosing seats.
+  const fromPrice = (screenType: string) => {
+    const prices = pricesForShow(movie.shows.find((s) => s.screen?.type === screenType));
+    return prices ? Math.min(prices.platinum, prices.gold, prices.silver) : null;
+  };
+  const hallOf = (screenType: string) => movie.shows.find((s) => s.screen?.type === screenType)?.screen?.screenNumber;
 
   if (!movie) return null;
 
@@ -158,15 +134,22 @@ const DateSelection = ({ movie }: { movie: MovieWithShows }) => {
               <div className="mt-6">
                 <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white/45">
                   <Monitor className="h-3.5 w-3.5" />
-                  Format
+                  Format and hall
                 </h3>
                 <div className="flex flex-wrap gap-2">
-                  {availableScreenTypes.length ? (
-                    SCREEN_TYPES.filter((s) => availableScreenTypes.includes(s.type as ScreenType)).map((s) => (
-                      <button key={s.screenId} onClick={() => handleScreenTypeChange(s.type)} aria-pressed={selectedScreenType === s.type} className={pill(selectedScreenType === s.type)}>
-                        {s.displayName}
-                      </button>
-                    ))
+                  {formats.length ? (
+                    formats.map((s) => {
+                      const price = fromPrice(s.type);
+                      const hall = hallOf(s.type);
+                      return (
+                        <button key={s.type} onClick={() => handleFormatChange(s.type)} aria-pressed={activeFormat === s.type} className={pill(activeFormat === s.type)}>
+                          {s.displayName}
+                          <span className={cn('text-xs font-normal', activeFormat === s.type ? 'text-white/80' : 'text-white/50')}>
+                            {[hall ? `Hall ${hall}` : null, price ? `from ${formatRs(price)}` : null].filter(Boolean).join(' · ')}
+                          </span>
+                        </button>
+                      );
+                    })
                   ) : (
                     <p className="text-sm text-white/50">No formats scheduled yet.</p>
                   )}
@@ -179,10 +162,7 @@ const DateSelection = ({ movie }: { movie: MovieWithShows }) => {
                 selectedDate={selectedDate}
                 selectedTime={selectedTime}
                 onDateSelect={handleDateSelect}
-                onTimeSelect={(t) => {
-                  setSelectedTime(t);
-                  setError('');
-                }}
+                onTimeSelect={(t) => setSelectedTime(t)}
               />
 
               {error && <p className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-white/65">{error}</p>}
@@ -206,7 +186,10 @@ const DateSelection = ({ movie }: { movie: MovieWithShows }) => {
             <section className="rounded-3xl border border-white/10 bg-[#15151b]/90 p-8 text-center backdrop-blur">
               <Timer className="mx-auto h-8 w-8 text-primary" />
               <h2 className="mt-3 text-xl font-bold">Coming soon</h2>
-              <p className="mt-1 text-white/60">Showtimes open closer to release. Add it to your watchlist so you don&apos;t miss it.</p>
+              <p className="mt-1 text-white/60">
+                {`Opens ${formatReleaseDate(movie.opensAt ?? movie.releaseDate)}. `}
+                Showtimes open closer to release. Add it to your watchlist so you don&apos;t miss it.
+              </p>
             </section>
           )}
         </div>

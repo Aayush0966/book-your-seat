@@ -1,4 +1,6 @@
 // Small display helpers shared by the movie cards, hero and filters.
+import { normaliseGenres } from './catalog';
+import { cinemaDayStart, DAY_SEC, formatCinemaDate, nowSec } from './cinemaTime';
 
 /** 166 -> "2h 46m" */
 export const formatRuntime = (minutes: number) => {
@@ -8,18 +10,14 @@ export const formatRuntime = (minutes: number) => {
   return h ? `${h}h${m ? ` ${m}m` : ''}` : `${m}m`;
 };
 
-/** Genres are stored as JSON; normalise them to a list of strings. */
-export const genreList = (genres: unknown): string[] =>
-  Array.isArray(genres) ? genres.map((g) => String(g)).filter(Boolean) : [];
+/** Genres are stored as JSON; normalise them to a list of strings, one spelling per genre. */
+export const genreList = (genres: unknown): string[] => normaliseGenres(genres);
 
-/** Whole days from today until a release date stored in Unix seconds (0 = today or past). */
-export const daysUntil = (releaseDateSec: number) => {
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  const diff = releaseDateSec * 1000 - start.getTime();
-  return Math.max(0, Math.ceil(diff / (24 * 60 * 60 * 1000)));
-};
+/** Names stored as a JSON list (cast). */
+export const nameList = (names: unknown): string[] => (Array.isArray(names) ? names.map(String).filter(Boolean) : []);
 
-/** "Fri, 6 Dec" for a release date in Unix seconds. */
-export const formatReleaseDate = (releaseDateSec: number) =>
-  new Date(releaseDateSec * 1000).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' });
+/** Whole cinema days from today until a date in Unix seconds (0 = today, negative = past). */
+export const daysUntil = (sec: number) => Math.round((cinemaDayStart(sec) - cinemaDayStart(nowSec())) / DAY_SEC);
+
+/** "Fri 6 Dec" (plus the year when it isn't this year) for a date in Unix seconds. */
+export const formatReleaseDate = (sec: number) => formatCinemaDate(sec);
