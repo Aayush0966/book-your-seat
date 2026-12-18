@@ -1,4 +1,4 @@
-#!/usr/bin/env sh
-. "$(dirname -- "$0")/_/husky.sh"
-
-exec < /dev/tty && npx cz --hook || true
+# Opens the commitizen prompt for commits made in a terminal without -m.
+if [ -t 1 ] && [ -z "$2" ]; then
+  exec < /dev/tty && pnpm exec cz --hook || true
+fi
