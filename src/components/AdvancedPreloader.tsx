@@ -19,7 +19,6 @@ const AdvancedPreloader = () => {
       try {
         router.prefetch(page);
         setPreloadedPages(prev => new Set([...prev, page]));
-        console.log(`✅ Preloaded: ${page}`);
       } catch (error) {
         console.warn(`❌ Failed to preload ${page}:`, error);
       }
