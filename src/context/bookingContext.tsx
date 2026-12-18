@@ -91,11 +91,16 @@ export const BookingProvider: React.FC<BookingProviderProps> = ({ children }) =>
     const [selectedDate, setSelectedDate] = useState<Date | null>(null);
     const [ready, setReady] = useState(false);
     const stepRef = useRef(step);
-    stepRef.current = step;
 
     // Latest values, for saveDraft calls made from event handlers.
     const latest = useRef({ movieId, format, selectedShow, selectedSeats, selectedDate });
-    latest.current = { movieId, format, selectedShow, selectedSeats, selectedDate };
+
+    // Keep the refs in step after every commit. Declared before the draft
+    // effect below so saveDraft there reads the values from this render.
+    useEffect(() => {
+        stepRef.current = step;
+        latest.current = { movieId, format, selectedShow, selectedSeats, selectedDate };
+    });
 
     const saveDraft = useCallback((overrides: Partial<Draft> = {}) => {
         const s = latest.current;

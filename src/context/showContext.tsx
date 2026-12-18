@@ -2,7 +2,7 @@
 import { fetchBookings, fetchMovies, fetchShows, fetchUsers } from '@/components/admin/Dashboard/action';
 import { Booking, Movie, Show } from '@/types/movie';
 import { UserType } from '@/types/user';
-import React, { createContext, useState, ReactNode, useContext, useEffect, useCallback } from 'react';
+import React, { createContext, useState, ReactNode, useContext, useEffect, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
 
 interface ShowContextProps {
@@ -29,17 +29,16 @@ export const ShowProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const [isRefetching, setIsRefetching] = useState<boolean>(false);
     const [error, setError] = useState<string | null>(null);
 
-    const fetchAllData = useCallback(async (showToast: boolean = false) => {
-        const isInitialLoad = isLoading;
-        
-        if (isInitialLoad) {
-            setIsLoading(true);
-        } else {
-            setIsRefetching(true);
-        }
-        
-        setError(null);
-        
+    // Whether the first load has finished. Reading this from a ref (instead
+    // of the isLoading state) keeps fetchAllData stable, so the mount effect
+    // below runs once instead of refetching when isLoading flips.
+    const hasLoaded = useRef(false);
+
+    // The fetch itself: state only changes once the requests settle, so the
+    // mount effect can call it directly. fetchAllData adds the loading
+    // flags for refreshes triggered after the first load.
+    const loadAllData = useCallback(async (showToast: boolean, isInitialLoad: boolean) => {
+
         try {
             const [moviesData, usersData, bookingsData, showsData] = await Promise.all([
                 fetchMovies(),
@@ -65,10 +64,23 @@ export const ShowProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
                 toast.error('Failed to refresh data');
             }
         } finally {
+            hasLoaded.current = true;
             setIsLoading(false);
             setIsRefetching(false);
         }
-    }, [isLoading]);
+    }, []);
+
+    const fetchAllData = useCallback(async (showToast: boolean = false) => {
+        const isInitialLoad = !hasLoaded.current;
+
+        // On the first load isLoading is already true and error already
+        // null, so there is nothing to set before the fetch starts.
+        if (!isInitialLoad) {
+            setIsRefetching(true);
+            setError(null);
+        }
+        await loadAllData(showToast, isInitialLoad);
+    }, [loadAllData]);
 
     // Optimized refetch function for when data updates occur
     const refetchAll = useCallback(async () => {
@@ -81,8 +93,11 @@ export const ShowProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }, [fetchAllData]);
 
     useEffect(() => {
-        fetchAllData();
-    }, [fetchAllData]);
+        // Admin data is fetched client-side after mount (server actions from
+        // this provider); there is no query layer to move it into.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        void loadAllData(false, true);
+    }, [loadAllData]);
 
     return (
         <ShowContext.Provider value={{ 

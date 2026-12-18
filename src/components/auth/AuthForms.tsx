@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Eye, EyeOff, Mail, Lock, User, Phone, Loader2, ArrowRight, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
 import axios, { AxiosError } from 'axios';
@@ -179,7 +179,6 @@ const SignupForm = ({ setLogin, showPassword, setShowPassword, email, setEmail, 
   const [phone, setPhone] = useState('');
   const [confirm, setConfirm] = useState('');
   const [agreed, setAgreed] = useState(false);
-  const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
@@ -193,16 +192,12 @@ const SignupForm = ({ setLogin, showPassword, setShowPassword, email, setEmail, 
   });
 
   // After the first submit, errors update as you fix them.
-  useEffect(() => {
-    if (submitted) setErrors(check());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [submitted, fullName, email, phone, password, confirm, agreed]);
+  const errors: Errors = submitted ? check() : {};
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setSubmitted(true);
     const found = check();
-    setErrors(found);
     if (Object.values(found).some(Boolean)) return focusFirst(e.currentTarget, found);
     setLoading(true);
     setFormError('');

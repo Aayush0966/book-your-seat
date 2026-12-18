@@ -1,7 +1,13 @@
 import { sendCode, updateNewPassword, verifyCode } from "@/services/userService";
 import { NextResponse } from "next/server";
 
-async function handleEmailStep(data: any) {
+interface ForgotPasswordData {
+    email: string;
+    code: number;
+    password: string;
+}
+
+async function handleEmailStep(data: ForgotPasswordData) {
     const res = await sendCode(data.email);
     if (res.error) {
         return NextResponse.json({ error: res.error }, { status: 400 });
@@ -9,7 +15,7 @@ async function handleEmailStep(data: any) {
     return NextResponse.json({ message: res.message }, { status: 200 });
 }
 
-async function handleCodeStep(data: any) {
+async function handleCodeStep(data: ForgotPasswordData) {
     const res = await verifyCode(data.email, data.code);
     if (res.error) {
         return NextResponse.json({ error: res.error }, { status: 400 });
@@ -17,7 +23,7 @@ async function handleCodeStep(data: any) {
     return NextResponse.json({ message: res.message }, { status: 200 });
 }
 
-async function handlePasswordStep(data: any) {
+async function handlePasswordStep(data: ForgotPasswordData) {
     const res = await updateNewPassword(data.email, data.password, data.code);
     if (res.error) {
         return NextResponse.json({ error: res.error }, { status: 400 });
@@ -26,7 +32,7 @@ async function handlePasswordStep(data: any) {
 }
 
 export async function POST(request: Request) {
-    const { step, data } = await request.json();
+    const { step, data } = (await request.json()) as { step: string; data: ForgotPasswordData };
 
     switch (step) {
         case 'email':

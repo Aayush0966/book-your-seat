@@ -8,16 +8,12 @@ import Settings from './Dashboard/Settings';
 import Users from './Dashboard/Users';
 import { useShow } from '@/context/showContext';
 import AdminLoader from './AdminLoader';
+import { useHydrated } from '@/lib/useHydrated';
 
 const Dashboard = () => {
   const [activeItem, setActiveItem] = React.useState<string>('dashboard');
-  const [isHydrated, setIsHydrated] = React.useState(false);
+  const isHydrated = useHydrated();
   const { isLoading, error } = useShow();
-
-  // Ensure hydration consistency
-  React.useEffect(() => {
-    setIsHydrated(true);
-  }, []);
 
   const renderComponent = () => {
     switch (activeItem) {

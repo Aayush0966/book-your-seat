@@ -17,6 +17,7 @@ import toast from "react-hot-toast";
 import { useShow } from "@/context/showContext";
 import Pagination from "@/components/ui/Pagination";
 import { Skeleton } from "@/components/ui/skeleton";
+import { nowSec } from "@/lib/cinemaTime";
 
 const getStatusLabel = (status: Status) => {
     switch (status) {
@@ -59,6 +60,7 @@ const MovieListing = () => {
     const startIndex = (currentPage - 1) * itemsPerPage;
     const endIndex = startIndex + itemsPerPage;
     const currentMovies = sortedMovies?.slice(startIndex, endIndex);
+    const recentlyUpdatedAfter = nowSec() * 1000 - 24 * 60 * 60 * 1000;
 
     const handlePageChange = (page: number) => {
         setCurrentPage(page);
@@ -151,7 +153,7 @@ const MovieListing = () => {
                                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                                 
                                 {/* Recently Updated Badge */}
-                                {movie.updatedAt && new Date(movie.updatedAt).getTime() > Date.now() - 24 * 60 * 60 * 1000 && (
+                                {movie.updatedAt && new Date(movie.updatedAt).getTime() > recentlyUpdatedAfter && (
                                     <div className="absolute top-2 left-2">
                                         <span className="px-2 py-1 bg-green-500 text-white text-xs rounded-full font-medium">
                                             Recently Updated

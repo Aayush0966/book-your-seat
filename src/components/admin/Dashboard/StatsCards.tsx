@@ -5,6 +5,11 @@ import { Status } from "@/types/movie";
 import { Ticket, TrendingUp, TrendingDown, DollarSign, Users, Film, Clock, Minus } from "lucide-react";
 import AdminLoader from "../AdminLoader";
 
+const TrendIcon = ({ isPositive, percentage }: { isPositive: boolean, percentage: number }) => {
+    if (percentage === 0) return <Minus className="w-4 h-4 mr-1" />;
+    return isPositive ? <TrendingUp className="w-4 h-4 mr-1" /> : <TrendingDown className="w-4 h-4 mr-1" />;
+};
+
 const StatsCards = () => {
     const {bookings, users, movies, isLoading} = useShow();
 
@@ -140,11 +145,6 @@ const StatsCards = () => {
             minimumFractionDigits: 0,
             maximumFractionDigits: 0
         }).format(amount).replace('NPR', 'NPR ');
-    };
-
-    const TrendIcon = ({ isPositive, percentage }: { isPositive: boolean, percentage: number }) => {
-        if (percentage === 0) return <Minus className="w-4 h-4 mr-1" />;
-        return isPositive ? <TrendingUp className="w-4 h-4 mr-1" /> : <TrendingDown className="w-4 h-4 mr-1" />;
     };
 
     return (

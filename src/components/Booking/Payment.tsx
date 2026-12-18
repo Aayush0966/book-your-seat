@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useBooking } from "@/context/bookingContext";
 import { 
   Clock, 
@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import { formatCurrency, getScreenTypeDisplayName } from "@/lib/utils";
 import { BookingRequest, MovieWithShows } from "@/types/movie";
-import { formatCinemaDate, formatCinemaTime } from "@/lib/cinemaTime";
+import { formatCinemaDate, formatCinemaTime, nowSec } from "@/lib/cinemaTime";
+import { useHydrated } from "@/lib/useHydrated";
 import { pricesForShow, seatPrice, TIER_LABEL } from "@/lib/pricing";
 import axios from 'axios';
 import toast from 'react-hot-toast';
@@ -26,7 +27,7 @@ const Payment = ({ movie }: { movie: MovieWithShows }) => {
   const { selectedShow, selectedSeats, setStep, selectedDate, clearDraft } = useBooking();
   const [selectedMethod, setSelectedMethod] = useState<'ESEWA' | 'KHALTI' | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useHydrated();
   const [couponCode, setCouponCode] = useState<string>('');
   const [discount, setDiscount] = useState<number>(0);
   const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
@@ -38,10 +39,6 @@ const Payment = ({ movie }: { movie: MovieWithShows }) => {
   const originalAmount = selectedSeats.reduce((t, seat) => t + seatPrice(seat, seatPrices), 0);
   const totalAmount = originalAmount - discount;
   const router = useRouter();
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const handleCouponApply = async () => {
     const code = couponCode.trim();
@@ -94,10 +91,10 @@ const Payment = ({ movie }: { movie: MovieWithShows }) => {
 
       const bookingDetails: BookingRequest = {
         showId: selectedShow!.id,
-        selectedTime: selectedShow?.showTime!,
+        selectedTime: selectedShow!.showTime,
         seatsBooked: seatsWithPrices,
         showDate: Math.floor(selectedDate!.getTime() / 1000),
-        bookingDate: Math.floor(Date.now() / 1000),
+        bookingDate: nowSec(),
         totalPrice: totalAmount,
         paymentMethod: selectedMethod,
         couponCode: appliedCoupon || undefined,
@@ -107,7 +104,7 @@ const Payment = ({ movie }: { movie: MovieWithShows }) => {
       const response = await axios.post('/api/booking', bookingDetails);
       if (response.status === 200 && response.data.paymentUrl) {
         clearDraft();
-        window.location.href = response.data.paymentUrl;
+        window.location.assign(response.data.paymentUrl);
         return; // keep the button busy while the provider's page loads
       }
       setBookingError('We couldn’t start the payment. Please try again.');
