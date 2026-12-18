@@ -76,7 +76,7 @@ export const fetchShowsByMovieId = async (movieId: number) => {
         if (!movie) return null;
         return sanitiseMovie(movie, Math.floor(Date.now() / 1000));
     } catch (error) {
-        console.log("Something went wrong: ", error)
+        console.error("Something went wrong: ", error)
         return null;
     }
 }
