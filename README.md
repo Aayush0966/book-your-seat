@@ -1,367 +1,87 @@
-# 🎬 Book Your Seat
+<div align="center">
+  <img src="public/logo.png" alt="Book Your Seat" width="72" />
 
-[![Next.js](https://img.shields.io/badge/Next.js-15.3.0-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
-[![Prisma](https://img.shields.io/badge/Prisma-6.4.1-2D3748?style=for-the-badge&logo=prisma)](https://www.prisma.io/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-336791?style=for-the-badge&logo=postgresql)](https://www.postgresql.org/)
-[![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-3.4.1-38B2AC?style=for-the-badge&logo=tailwind-css)](https://tailwindcss.com/)
+# Book Your Seat
 
-A modern, full-stack movie ticket booking platform built with Next.js 15, featuring real-time seat selection, secure payment integration, and comprehensive admin management.
+Movie ticket booking with live seat selection, eSewa and Khalti payments, digital tickets and an admin dashboard.
 
-## 👀 Trying the demo
+**[Open the live demo →](https://bookyourseat.vercel.app)**
 
-- **Browse without an account**: the home page, movie pages, ticket rates and contact page are public.
-- **Book in one click**: when you pick a showtime you are asked to sign in. Press **Try the demo account** (or **Use the demo account** on the home page) and you land straight back on the movie you were booking.
-- **Watchlist**: tap the heart on any poster to save it; the **Watchlist** filter shows your saved films (stored in your browser).
-- **Search and filter**: search by title, actor or director and filter by genre, for films now showing or coming soon.
-- **Demo coupon**: `WELCOME10` takes 10% off at checkout (created by the seed script).
+</div>
 
-## 🧹 Repairing catalogue data
+## Try the demo
 
-Older TMDB syncs stored showtimes in UTC (so a 9:30 PM slot showed as 3:15 AM in Nepal), could create the same film twice when two servers synced at once, and never moved films between "Coming soon" and "Now showing". The site now hides all of that when it reads the catalogue, and new syncs are correct, but to fix the rows already in the database run:
+The live site is a demo. Payments run in the gateways' test mode, so no real money moves.
 
-```bash
-pnpm prisma:cleanup            # dry run: lists what would change
-pnpm prisma:cleanup -- --apply # merges duplicates, fixes statuses, showtimes and placeholder credits
-```
+| What | How |
+| --- | --- |
+| User account | Press **Try the demo account** when you pick a showtime, or sign in with `test@gmail.com` / `test123` |
+| Admin dashboard | Go to `/admin`, enter `admin@bookyourseat.com` and the code `101010` |
+| Coupon | `WELCOME10` takes 10% off at checkout |
+| eSewa (test) | ID `9806800001` (to `…005`), password `Nepal@123`, OTP `123456` |
+| Khalti (test) | ID `9800000000` (to `…005`), MPIN `1111`, OTP `987654` |
 
-Showtimes that already have bookings are never moved or deleted.
+The eSewa and Khalti details are the gateways' own public sandbox credentials.
 
-## 🧪 Test Credentials
+## Features
 
-### 🔐 User Login Credentials
-For testing the application, use these credentials:
-- **Email**: `test@gmail.com`
-- **Password**: `test123`
+**For moviegoers**
+- Browse films now showing and coming soon, with search by title, cast or director and genre filters
+- Pick a date and showtime, then choose seats on a live seat map, with a 3D view from your seat
+- Pay with eSewa or Khalti and get a ticket with a QR code
+- Save films to a watchlist and see past bookings in your profile
 
-### 💳 Payment Gateway Test Credentials
+**For admins**
+- Revenue and booking statistics with charts
+- Add and edit movies, or sync them from TMDB
+- Schedule shows across screens with per-format seat pricing
+- Manage users, bookings and discount coupons
 
-**⚠️ Important**: Always use test credentials for payment testing. Never use real payment details during development or testing.
+## Tech stack
 
-#### eSewa Test Credentials
-- **Test eSewa ID**: `9806800001/2/3/4/5`
-- **Test OTP**: `123456`
-- **Test Password**: `Nepal@123`
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS, Radix UI / shadcn/ui, Framer Motion, Three.js, Recharts, Prisma with PostgreSQL, NextAuth.js, Nodemailer, Zod. Hosted on Vercel.
 
-#### Khalti Test Credentials
-- **Test Khalti IDs**: 
-  - `9800000000`
-  - `9800000001` 
-  - `9800000002`
-  - `9800000003`
-  - `9800000004`
-  - `9800000005`
-- **Test MPIN**: `1111`
-- **Test OTP**: `987654`
+## Getting started
 
-> **Note**: These are official test credentials provided by eSewa and Khalti for development and testing purposes. Do not use real payment credentials on the website.
+Requires Node.js 20 or newer, [pnpm](https://pnpm.io) and a PostgreSQL database.
 
-## 🌟 Features
-
-### 🎭 User Features
-- **Movie Discovery**: Browse latest movies with detailed information
-- **Smart Seat Selection**: Interactive seat map with responsive design
-- **Secure Booking**: End-to-end encrypted booking process with OTP verification
-- **Multiple Payment Options**: Support for eSewa and Khalti payment gateways
-- **Digital Tickets**: QR code-enabled tickets with PDF download
-- **User Profiles**: Manage bookings, view history, and update preferences
-- **Responsive Design**: Optimized for desktop, tablet, and mobile devices
-
-### 🛠️ Admin Features
-- **Dashboard Analytics**: Real-time booking statistics and revenue insights
-- **Movie Management**: Add, edit, and manage movie listings with rich media
-- **Show Scheduling**: Create and manage show times across multiple screens
-- **User Management**: Monitor user activity and manage accounts
-- **Booking Oversight**: Track all bookings with detailed analytics
-- **Coupon System**: Create and manage discount coupons
-- **Screen Configuration**: Manage theater screens and seating arrangements
-
-### 🔐 Security Features
-- **NextAuth.js Integration**: Secure authentication with multiple providers
-- **OTP Verification**: Two-factor authentication for bookings
-- **JWT Tokens**: Secure API authentication
-- **Input Validation**: Comprehensive validation using Zod schemas
-- **SQL Injection Protection**: Prisma ORM with parameterized queries
-
-## 🚀 Tech Stack
-
-### Frontend
-- **Framework**: Next.js 15 with App Router
-- **Language**: TypeScript
-- **Styling**: TailwindCSS + Tailwind Animate
-- **UI Components**: Radix UI primitives, Shadcn
-- **State Management**: React context
-- **Animations**: Framer Motion
-- **Charts**: Recharts
-- **Icons**: Lucide React
-
-### Backend
-- **Runtime**: Node.js
-- **Framework**: Next.js API Routes
-- **Database**: PostgreSQL
-- **ORM**: Prisma
-- **Authentication**: NextAuth.js
-- **Email**: EmailJS + Nodemailer
-
-### DevOps & Tools
-- **Package Manager**: npm
-- **Code Quality**: ESLint + Prettier
-- **Git Hooks**: Husky
-- **Commit Convention**: Conventional Commits
-- **Deployment**: Vercel
-- **Analytics**: Vercel Analytics
-
-## 📋 Prerequisites
-
-Before running this project, make sure you have:
-
-- **Node.js** (v18.0.0 or higher)
-- **npm** (v9.0.0 or higher)
-- **PostgreSQL** (v14.0 or higher)
-- **Git**
-
-## 🛠️ Installation
-
-### 1. Clone the Repository
 ```bash
 git clone https://github.com/Aayush0966/book-your-seat.git
 cd book-your-seat
+pnpm install
+cp .env.example .env.local   # then fill it in
+pnpm prisma:deploy           # apply migrations and generate the Prisma client
+pnpm prisma:seed             # screens, 8 movies, a week of shows, the test user and WELCOME10
+pnpm dev
 ```
 
-### 2. Install Dependencies
-```bash
-npm install
-```
+Open http://localhost:3000. Every variable is described in [`.env.example`](.env.example).
 
-### 3. Environment Setup
-Create a `.env.local` file in the root directory:
+## Scripts
 
-```env
-# Database
-DATABASE_URL="postgresql://username:password@localhost:5432/book_your_seat"
-DIRECT_URL="postgresql://username:password@localhost:5432/book_your_seat"
+| Command | Does |
+| --- | --- |
+| `pnpm dev` | Development server |
+| `pnpm build` / `pnpm start` | Production build and server |
+| `pnpm lint` / `pnpm type-check` / `pnpm format` | ESLint, TypeScript, Prettier |
+| `pnpm prisma:migrate <name>` | Create a migration from schema changes |
+| `pnpm prisma:seed` | Seed demo data (safe to re-run) |
+| `pnpm prisma:studio` | Browse the database |
+| `pnpm prisma:cleanup` | Repair old catalogue rows: dry run first, add `-- --apply` to write |
 
-# NextAuth.js
-NEXTAUTH_SECRET="your-nextauth-secret"
-NEXTAUTH_URL="http://localhost:3000"
-
-# OAuth Providers (Optional)
-GOOGLE_CLIENT_ID="your-google-client-id"
-GOOGLE_CLIENT_SECRET="your-google-client-secret"
-
-# Email Configuration
-EMAILJS_SERVICE_ID="your-emailjs-service-id"
-EMAILJS_TEMPLATE_ID="your-emailjs-template-id"
-EMAILJS_PUBLIC_KEY="your-emailjs-public-key"
-
-# Admin Email Configuration
-NEXT_PUBLIC_MY_EMAIL="your-email@example.com"  # Optional: Set your email to receive admin OTPs
-
-# Payment Gateways
-ESEWA_MERCHANT_ID="your-esewa-merchant-id"
-KHALTI_SECRET_KEY="your-khalti-secret-key"
-
-# External APIs
-TMDB_API_KEY="your-tmdb-api-key"
-
-# Admin JWT Authentication 
-ADMIN_JWT_SECRET="your-super-secret-admin-jwt-key"
-```
-
-### 4. Database Setup
-```bash
-# Generate Prisma client
-npx prisma generate
-
-# Run database migrations
-npx prisma migrate deploy
-
-# Seed demo data (screens, 8 movies with TMDB artwork, a week of shows,
-# the test user below and the WELCOME10 coupon). Safe to re-run.
-npm run prisma:seed
-```
-
-### 5. Start Development Server
-```bash
-npm run dev
-```
-
-Visit [http://localhost:3000](http://localhost:3000) to see the application.
-
-## 📁 Project Structure
+## Project structure
 
 ```
-book-your-seat/
-├── prisma/
-│   ├── migrations/          # Database migrations
-│   │   ├── schema.prisma       # Database schema
-│   │   └── seed.ts            # Database seeding
-├── src/
-│   ├── app/               # Next.js App Router
-│   │   ├── (admin)/       # Admin routes
-│   │   ├── (user)/        # User routes
-│   │   ├── api/           # API routes
-│   │   └── auth/          # Authentication pages
-│   ├── components/        # Reusable UI components
-│   │   ├── admin/         # Admin-specific components
-│   │   ├── ui/            # Base UI components
-│   │   └── user/          # User-specific components
-│   ├── context/           # React contexts
-│   ├── database/          # Database utilities
-│   ├── lib/               # Utility functions
-│   ├── services/          # API service functions
-│   ├── types/             # TypeScript type definitions
-│   └── validators/        # Zod validation schemas
-├── public/                # Static assets
-└── docs/                  # Documentation
+prisma/            Schema, migrations, seed and catalogue repair scripts
+src/app/           Routes: (user) pages, (admin) dashboard, api/ handlers
+src/components/    Booking flow, admin dashboard, auth and UI primitives
+src/context/       Booking and show state
+src/database/      Prisma queries
+src/services/      Payments (eSewa, Khalti), TMDB sync, email
+src/lib/           Auth, pricing, seat geometry, helpers
+src/validators/    Zod schemas
 ```
 
-## 🎯 Usage
+## License
 
-### For Users
-
-1. **Browse Movies**: Visit the home page to see current and upcoming movies
-2. **Select Show**: Choose your preferred movie, date, and show time
-3. **Pick Seats**: Use the interactive seat map to select your seats
-4. **Make Payment**: Complete booking with eSewa or Khalti
-5. **Get Tickets**: Download your digital tickets with QR codes
-
-### For Admins
-
-1. **Access Admin Panel**: Navigate to `/admin` (requires admin privileges)
-2. **Manage Movies**: Add new movies, update details, and manage showtimes
-3. **Monitor Bookings**: View real-time booking statistics and user activity
-4. **Configure Settings**: Manage screens, pricing, and system settings
-
-## 🔑 Admin Access
-
-### Default Admin Credentials
-- **Email**: `admin@bookyourseat.com`
-- **Default OTP**: `101010`
-
-### Custom Admin Email Setup
-To receive admin OTPs in your own email inbox, add your email to the environment variables:
-
-```env
-NEXT_PUBLIC_MY_EMAIL="your-email@example.com"
-```
-
-When this environment variable is set, admin OTPs will be sent to your specified email address instead of using the default OTP (101010).
-
-**Note**: Make sure your EmailJS configuration is properly set up to receive emails at your specified address.
-
-## 🔧 Available Scripts
-
-```bash
-# Development
-npm run dev              # Start development server with Turbopack
-npm run build           # Build for production
-npm run start           # Start production server
-
-# Code Quality
-npm run lint            # Run ESLint
-npm run format          # Format code with Prettier
-npm run type-check      # TypeScript type checking
-
-# Database
-npm run prisma:studio   # Open Prisma Studio
-npm run prisma:migrate  # Create new migration
-npm run prisma:push     # Push schema changes
-npm run prisma:seed     # Seed database
-npm run prisma:reset-dev # Reset development database
-
-```
-
-## 🌐 API Documentation
-
-### Authentication Endpoints
-- `POST /api/auth/signin` - User sign in
-- `POST /api/auth/signup` - User registration
-- `POST /api/auth/verify-otp` - OTP verification
-
-### Movie Endpoints
-- `GET /api/movies` - Get all movies
-- `GET /api/movies/[id]` - Get movie by ID
-- `POST /api/movies` - Create new movie (Admin)
-- `PUT /api/movies/[id]` - Update movie (Admin)
-
-### Booking Endpoints
-- `POST /api/bookings` - Create new booking
-- `GET /api/bookings/user/[userId]` - Get user bookings
-- `PUT /api/bookings/[id]` - Update booking status
-
-### Payment Endpoints
-- `POST /api/payment/esewa` - Process eSewa payment
-- `POST /api/payment/khalti` - Process Khalti payment
-- `GET /api/payment/verify` - Verify payment status
-
-## 🚀 Deployment
-
-### Vercel (Recommended)
-
-1. **Connect Repository**: Link your GitHub repository to Vercel
-2. **Environment Variables**: Add all environment variables in Vercel dashboard
-3. **Database**: Set up PostgreSQL database (recommended: Neon, Supabase, or Railway)
-4. **Deploy**: Vercel will automatically deploy on every push to main branch
-
-### Manual Deployment
-
-```bash
-# Build the application
-npm run build
-
-# Start production server
-npm start
-```
-
-## 🤝 Contributing
-
-We welcome contributions! Please follow these steps:
-
-1. **Fork the Repository**
-2. **Create Feature Branch**: `git checkout -b feature/amazing-feature`
-3. **Commit Changes**: `git commit -m 'feat: add amazing feature'`
-4. **Push to Branch**: `git push origin feature/amazing-feature`
-5. **Open Pull Request**
-
-### Commit Convention
-We use [Conventional Commits](https://www.conventionalcommits.org/):
-- `feat:` New features
-- `fix:` Bug fixes
-- `docs:` Documentation changes
-- `style:` Code style changes
-- `refactor:` Code refactoring
-- `test:` Test additions/modifications
-- `chore:` Maintenance tasks
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 👥 Team
-
-- **Lead Developer**: [Aayush](https://github.com/Aayush0966)
-- **UI/UX Designer**: [Aayush](https://github.com/Aayush0966)
-- **Backend Developer**: [Aayush](https://github.com/Aayush0966)
-
-## 🙏 Acknowledgments
-
-- [Next.js](https://nextjs.org/) for the amazing React framework
-- [Prisma](https://www.prisma.io/) for the excellent database toolkit
-- [Supabase](https://supabase.com/) for managed PostgreSQL database hosting
-- [Radix UI](https://www.radix-ui.com/) for accessible UI components
-- [shadcn/ui](https://ui.shadcn.com/) for beautiful and customizable React components
-- [Vercel](https://vercel.com/) for seamless deployment
-- [TMDB](https://www.themoviedb.org/) for movie data API
-- [eSewa](https://esewa.com.np/) for payment gateway integration
-- [Khalti](https://khalti.com/) for payment gateway integration
-
----
-
-<div align="center">
-  <p>Made with ❤️ by Aayush</p>
-  <p>
-    <a href="https://github.com/Aayush0966/book-your-seat">⭐ Star us on GitHub</a> •
-    <a href="https://bookyourseat.vercel.app">🌐 Visit Website</a>
-  </p>
-</div> 
+[MIT](LICENSE) © Aayush Budhathoki
