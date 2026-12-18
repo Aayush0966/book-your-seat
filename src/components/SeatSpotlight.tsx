@@ -43,9 +43,8 @@ export default function SeatSpotlight({ film }: SeatSpotlightProps) {
   const [eye, setEye] = useState<HallSeat>(() => byLabel(TOUR[0].label));
   const [touring, setTouring] = useState(true);
 
-  useEffect(() => {
-    if (inView) setMounted(true);
-  }, [inView]);
+  // Mount the 3D hall the first time it scrolls near, then keep it mounted.
+  if (inView && !mounted) setMounted(true);
 
   // Glide through a few seats until the visitor takes over.
   useEffect(() => {

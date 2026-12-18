@@ -7,6 +7,7 @@ import { ArrowRight, CalendarDays, Clock, Film, LogOut, Mail, Phone, Sparkles, T
 import type { userDetails } from '@/types/user';
 import { cn } from '@/lib/utils';
 import { isDemoEmail } from '@/lib/demo';
+import { nowSec } from '@/lib/cinemaTime';
 import BookingsTab from './BookingsTab';
 import { formatShowDate, formatShowTime, isUpcoming, npr, seatLabels, showStart } from './bookingInfo';
 
@@ -19,7 +20,7 @@ const ProfilePage: FC<{ userDetails: userDetails }> = ({ userDetails }) => {
   const demo = isDemoEmail(userDetails.email);
 
   const { upcoming, past, tickets, spent } = useMemo(() => {
-    const now = Date.now();
+    const now = nowSec() * 1000;
     const sorted = [...userDetails.bookings].sort((a, b) => showStart(b).getTime() - showStart(a).getTime());
     const live = sorted.filter((b) => b.bookingStatus !== 'CANCELLED');
     return {

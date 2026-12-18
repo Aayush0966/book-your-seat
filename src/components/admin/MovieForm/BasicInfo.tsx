@@ -4,8 +4,17 @@ import React, { useState, useRef, useEffect } from 'react';
 import axios from 'axios';
 import { Film, Loader2 } from 'lucide-react';
 
+interface TmdbMovie {
+  id: number;
+  title: string;
+  overview: string;
+  release_date: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+}
+
 export const BasicInfoStep = ({ movieDetails, handleChange, handleGenreChange }: StepProps) => {
-  const [searchResult, setSearchResult] = useState<any[]>([]);
+  const [searchResult, setSearchResult] = useState<TmdbMovie[]>([]);
   const [loading, setLoading] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -28,7 +37,7 @@ export const BasicInfoStep = ({ movieDetails, handleChange, handleGenreChange }:
 
     setLoading(true);
     try {
-      const response = await axios.get(
+      const response = await axios.get<{ results: TmdbMovie[] }>(
         `${searchMovieByTitleApiUrl}?query=${query}&api_key=${process.env.NEXT_PUBLIC_TMDB_API_KEY}`
       );
       setSearchResult(response.data.results.slice(0, 3)); 
@@ -39,19 +48,23 @@ export const BasicInfoStep = ({ movieDetails, handleChange, handleGenreChange }:
     setLoading(false);
   };
 
- const handleSelectMovie = (selectedMovie:any) => {
+ // Fill a form field as if the admin had typed it.
+ const setField = (name: string, value: string) =>
+  handleChange({ target: { name, value } } as React.ChangeEvent<HTMLInputElement>);
+
+ const handleSelectMovie = (selectedMovie: TmdbMovie) => {
   const startDate = new Date(selectedMovie.release_date);
   const endDate = new Date(startDate);
   endDate.setDate(startDate.getDate() + 7);
   const formattedEndDate = endDate.toISOString().split('T')[0];
 
-  handleChange({ target: { name: "title", value: selectedMovie.title } } as any);
-  handleChange({ target: { name: "description", value: selectedMovie.overview } } as any);
-  handleChange({ target: { name: "releaseDate", value: selectedMovie.release_date } } as any);
-  handleChange({ target: { name: "posterUrl", value: `${imageUrl}/${selectedMovie.poster_path}` } } as any);
-  handleChange({ target: { name: "showStartDate", value: selectedMovie.release_date } } as any);
-  handleChange({ target: { name: "showEndDate", value: formattedEndDate } } as any);
-  handleChange({ target: { name: "backdropUrl", value: `${imageUrl}/${selectedMovie.backdrop_path}` } } as any);
+  setField("title", selectedMovie.title);
+  setField("description", selectedMovie.overview);
+  setField("releaseDate", selectedMovie.release_date);
+  setField("posterUrl", `${imageUrl}/${selectedMovie.poster_path}`);
+  setField("showStartDate", selectedMovie.release_date);
+  setField("showEndDate", formattedEndDate);
+  setField("backdropUrl", `${imageUrl}/${selectedMovie.backdrop_path}`);
   setShowDropdown(false);
 };
   // Close dropdown when clicking outside

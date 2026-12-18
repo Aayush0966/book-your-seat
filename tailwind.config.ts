@@ -1,8 +1,7 @@
 import type { Config } from 'tailwindcss';
-const {
-    default: flattenColorPalette,
-  } = require("tailwindcss/lib/util/flattenColorPalette");
-  
+import type { PluginAPI } from 'tailwindcss/types/config';
+import animate from 'tailwindcss-animate';
+
 export default {
     darkMode: 'class',
     content: [
@@ -70,15 +69,39 @@ export default {
             }
         },
     },
-    plugins: [require("tailwindcss-animate"),
+    plugins: [animate,
         addVariablesForColors
     ],
     
 } satisfies Config;
 
-function addVariablesForColors({ addBase, theme }: any) {
-    let allColors = flattenColorPalette(theme("colors"));
-    let newVars = Object.fromEntries(
+type ColorValue = string | { [shade: string]: ColorValue };
+
+// Flatten nested palettes the way tailwind's own flattenColorPalette does:
+// { red: { 500: '#…' } } becomes { 'red-500': '#…' }, and a DEFAULT shade
+// keeps the bare colour name.
+function flattenColorPalette(colors: Record<string, ColorValue>, prefix = ''): Record<string, string> {
+    const flat: Record<string, string> = {};
+    for (const [name, value] of Object.entries(colors)) {
+      const key = prefix ? `${prefix}-${name}` : name;
+      if (typeof value === 'string') {
+        flat[key] = value;
+      } else {
+        for (const [shade, shadeValue] of Object.entries(value)) {
+          if (typeof shadeValue === 'string') {
+            flat[shade === 'DEFAULT' ? key : `${key}-${shade}`] = shadeValue;
+          } else {
+            Object.assign(flat, flattenColorPalette({ [shade]: shadeValue }, key));
+          }
+        }
+      }
+    }
+    return flat;
+}
+
+function addVariablesForColors({ addBase, theme }: PluginAPI) {
+    const allColors = flattenColorPalette(theme("colors") as Record<string, ColorValue>);
+    const newVars = Object.fromEntries(
       Object.entries(allColors).map(([key, val]) => [`--${key}`, val])
     );
    

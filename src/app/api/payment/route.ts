@@ -18,18 +18,22 @@ interface ValidPayment {
     orderId?: string;
 }
 
+// eSewa posts back a base64 string; Khalti posts an object with its pidx.
+type PaymentData = string | { pidx: string; purchaseOrderId: string };
+
 export const POST = async (request: Request) => {
-    const { data, paymentMethod }: { data: any; paymentMethod: string } = await request.json();
+    const { data, paymentMethod }: { data: PaymentData; paymentMethod: string } = await request.json();
+    const khaltiData = data as { pidx: string; purchaseOrderId: string };
 
     let validPayment: ValidPayment;
 
     if (paymentMethod === "ESEWA") {
-        validPayment = await verifyEsewaPayment(data);
+        validPayment = await verifyEsewaPayment(data as string);
         if (!validPayment.success) {
             return NextResponse.json({error: validPayment.message}, {status: 400});
         }
     } else if (paymentMethod === "KHALTI") {
-        validPayment = await verifyKhaltiPayment(data.pidx);
+        validPayment = await verifyKhaltiPayment(khaltiData.pidx);
         if (!validPayment.success) {
             return NextResponse.json({error: validPayment.message}, {status: 400});
         }
@@ -38,8 +42,8 @@ export const POST = async (request: Request) => {
         }
     }
 
-    const transactionId = paymentMethod === "ESEWA" ? validPayment.data?.transaction_uuid : data.purchaseOrderId;
-    const refId = paymentMethod === "ESEWA" ? validPayment.data?.ref_id : data.pidx;
+    const transactionId = paymentMethod === "ESEWA" ? validPayment.data?.transaction_uuid : khaltiData.purchaseOrderId;
+    const refId = paymentMethod === "ESEWA" ? validPayment.data?.ref_id : khaltiData.pidx;
 
     const booking = await fetchBookingByOrderId(transactionId);
     if (!booking) {

@@ -85,19 +85,20 @@ export async function POST(request: Request) {
 
         return NextResponse.json({ error: "Invalid payment method" }, { status: 400 });
 
-    } catch (error: any) {
-        console.error("Payment request failed:", error.response?.data || error.message);
-        
-        if (error.name === 'ValidationError') {
-            return NextResponse.json({ error: "Invalid booking data", details: error.message }, { status: 400 });
+    } catch (error) {
+        const err = error as { name?: string; code?: string; message?: string; response?: { data?: unknown } };
+        console.error("Payment request failed:", err.response?.data || err.message);
+
+        if (err.name === 'ValidationError') {
+            return NextResponse.json({ error: "Invalid booking data", details: err.message }, { status: 400 });
         }
-        
-        if (error.code === 'P2002') {
+
+        if (err.code === 'P2002') {
             return NextResponse.json({ error: "Duplicate booking detected" }, { status: 409 });
         }
 
         // Handle payment provider specific errors
-        if (error.message?.includes('ESEWA') || error.message?.includes('esewa')) {
+        if (err.message?.includes('ESEWA') || err.message?.includes('esewa')) {
             return NextResponse.json({ 
                 error: "ESEWA payment service is currently unavailable. Please try using KHALTI or try again later.",
                 paymentError: true,
@@ -105,7 +106,7 @@ export async function POST(request: Request) {
             }, { status: 503 });
         }
 
-        if (error.message?.includes('KHALTI') || error.message?.includes('khalti')) {
+        if (err.message?.includes('KHALTI') || err.message?.includes('khalti')) {
             return NextResponse.json({ 
                 error: "KHALTI payment service is currently unavailable. Please try using ESEWA or try again later.",
                 paymentError: true,
@@ -114,7 +115,7 @@ export async function POST(request: Request) {
         }
 
         // Handle network/timeout errors
-        if (error.code === 'ECONNREFUSED' || error.code === 'ETIMEDOUT' || error.code === 'ENOTFOUND') {
+        if (err.code === 'ECONNREFUSED' || err.code === 'ETIMEDOUT' || err.code === 'ENOTFOUND') {
             return NextResponse.json({ 
                 error: "Payment service is temporarily unavailable. Please try another payment method or try again later.",
                 paymentError: true,
@@ -124,7 +125,7 @@ export async function POST(request: Request) {
 
         return NextResponse.json({ 
             error: "Payment processing failed", 
-            details: process.env.NODE_ENV === 'development' ? error.message : undefined 
+            details: process.env.NODE_ENV === 'development' ? err.message : undefined 
         }, { status: 500 });
     }
 }

@@ -13,8 +13,9 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useShow } from '@/context/showContext';
+import { useHydrated } from '@/lib/useHydrated';
 
 interface SidebarProps {
   activeItem: string;
@@ -25,13 +26,8 @@ const Sidebar = ({ activeItem, setActiveItem }: SidebarProps) => {
   const router = useRouter();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
-  const [isHydrated, setIsHydrated] = useState(false);
+  const isHydrated = useHydrated();
   const { bookings, users, movies, isLoading, isRefetching } = useShow()
-
-  // Ensure hydration consistency
-  useEffect(() => {
-    setIsHydrated(true);
-  }, []);
 
   const menuItems = [
     { icon: LayoutDashboard, label: 'Dashboard', badge: null },

@@ -4,7 +4,7 @@ import { fetchHomeMovies } from "@/services/showServices";
 import DemoBanner from "@/components/DemoBanner";
 import HowItWorks from "@/components/HowItWorks";
 import SeatSpotlight from "@/components/SeatSpotlight";
-import { cinemaDayStart, onCinemaDay } from "@/lib/cinemaTime";
+import { cinemaDayStart, nowSec, onCinemaDay } from "@/lib/cinemaTime";
 import { Metadata } from "next";
 import { after } from "next/server";
 
@@ -89,7 +89,7 @@ export default async function Home() {
 
   // A few live numbers for the "how it works" strip: showtimes still to come
   // today (each show row is one daily slot over its run) and the halls in use.
-  const now = Math.floor(Date.now() / 1000);
+  const now = nowSec();
   const today = cinemaDayStart(now);
   const runningToday = active
     .flatMap((m) => m.shows ?? [])

@@ -1,7 +1,7 @@
 import { ArrowRight, Box, Monitor, Timer } from 'lucide-react';
 import DateTimeSelector from '../Show/DateTimeSelector';
 import ShowInfo from '../Show/showInfo';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { cn, SCREEN_TYPES, getScreenTypeDisplayName } from '@/lib/utils';
 import { useBooking } from '@/context/bookingContext';
 import { useSession } from 'next-auth/react';
@@ -47,34 +47,34 @@ const DateSelection = ({ movie }: { movie: MovieWithShows }) => {
   };
 
   // Days from today that still have a showtime in the chosen format.
-  const dateRange = useMemo(() => {
+  const availableDays = useMemo(() => {
     const days = new Set<number>();
     movie.shows.forEach((show) => {
       if (show.screen?.type === activeFormat) showDays(show, today).forEach((d) => days.add(d));
     });
-    return [...days]
-      .filter((d) => showsOn(d, activeFormat).length > 0)
-      .sort((a, b) => a - b)
-      .map((d) => ({ date: new Date(d * 1000), isSelected: d === selectedDay, isToday: d === today }));
+    return [...days].filter((d) => showsOn(d, activeFormat).length > 0).sort((a, b) => a - b);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [movie, activeFormat, selectedDay, today]);
-
-  const availableShows = showsOn(selectedDay, activeFormat);
-  const error =
-    selectedDay != null && !availableShows.length
-      ? `No ${getScreenTypeDisplayName(activeFormat ?? '')} shows left on this day. Try another day or format.`
-      : '';
+  }, [movie, activeFormat, today]);
 
   // Open on the first day with a showtime instead of an empty prompt, and
-  // move off a saved day that no longer has shows in this format.
-  useEffect(() => {
-    if (movie.status !== 'ACTIVE' || !dateRange.length) return;
-    if (selectedDay == null || !dateRange.some((d) => d.isSelected)) {
-      setSelectedDate(dateRange[0].date);
-      setSelectedTime(undefined);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dateRange]);
+  // move off a saved day that no longer has shows in this format. Derived
+  // during render rather than synced into context by an effect; the chosen
+  // day is written back to context in handleBook.
+  const effectiveDay =
+    selectedDay != null && availableDays.includes(selectedDay)
+      ? selectedDay
+      : movie.status === 'ACTIVE'
+        ? (availableDays[0] ?? selectedDay)
+        : selectedDay;
+  const dateRange = availableDays.map((d) => ({ date: new Date(d * 1000), isSelected: d === effectiveDay, isToday: d === today }));
+
+  const availableShows = showsOn(effectiveDay, activeFormat);
+  // A time picked for another day or format no longer counts.
+  const effectiveTime = availableShows.some((s) => s.showTime === selectedTime) ? selectedTime : undefined;
+  const error =
+    effectiveDay != null && !availableShows.length
+      ? `No ${getScreenTypeDisplayName(activeFormat ?? '')} shows left on this day. Try another day or format.`
+      : '';
 
   const handleDateSelect = (date: Date) => {
     setSelectedDate(date);
@@ -87,19 +87,20 @@ const DateSelection = ({ movie }: { movie: MovieWithShows }) => {
   };
 
   const handleBook = () => {
-    const show = availableShows.find((s) => s.showTime === selectedTime);
+    const show = availableShows.find((s) => s.showTime === effectiveTime);
     if (!show) return;
     // A different showtime means a different hall map: start the seats afresh.
     if (!selectedShow || selectedShow.id !== show.id || selectedShow.showTime !== show.showTime) setSelectedSeats([]);
+    if (effectiveDay != null && effectiveDay !== selectedDay) setSelectedDate(new Date(effectiveDay * 1000));
     setSelectedShow(show);
 
     // Browsing is open to everyone; choosing seats needs an account. Save the
     // choice first so it's all still here after signing in.
     if (sessionStatus === 'unauthenticated') {
-      saveDraft({ format: activeFormat, date: selectedDay, showId: show.id, showTime: show.showTime, seats: [] });
+      saveDraft({ format: activeFormat, date: effectiveDay, showId: show.id, showTime: show.showTime, seats: [] });
       toast('Sign in (or use the demo account) to choose your seats');
       const back = `/show/${movie.id}?step=seats`;
-      window.location.href = `/auth?callbackUrl=${encodeURIComponent(back)}`;
+      window.location.assign(`/auth?callbackUrl=${encodeURIComponent(back)}`);
       return;
     }
     setStep('SeatBook');
@@ -159,8 +160,8 @@ const DateSelection = ({ movie }: { movie: MovieWithShows }) => {
               <DateTimeSelector
                 dateRange={dateRange}
                 availableShows={availableShows}
-                selectedDate={selectedDate}
-                selectedTime={selectedTime}
+                selectedDate={effectiveDay != null ? new Date(effectiveDay * 1000) : selectedDate}
+                selectedTime={effectiveTime}
                 onDateSelect={handleDateSelect}
                 onTimeSelect={(t) => setSelectedTime(t)}
               />
@@ -174,7 +175,7 @@ const DateSelection = ({ movie }: { movie: MovieWithShows }) => {
                 </p>
                 <button
                   onClick={handleBook}
-                  disabled={!selectedTime}
+                  disabled={!effectiveTime}
                   className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-7 py-3.5 font-semibold text-white shadow-lg shadow-primary/30 transition hover:-translate-y-0.5 hover:bg-dark-primary disabled:translate-y-0 disabled:opacity-40"
                 >
                   Choose seats

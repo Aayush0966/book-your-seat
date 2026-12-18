@@ -19,6 +19,30 @@ import { useShow } from "@/context/showContext";
 import { SeatWithPrice } from "@/types/movie";
 import { Skeleton } from "@/components/ui/skeleton";
 
+interface ChartTooltipProps {
+    active?: boolean;
+    payload?: { color?: string; dataKey?: string | number; value?: number | string }[];
+    label?: string | number;
+}
+
+const CustomTooltip = ({ active, payload, label }: ChartTooltipProps) => {
+    if (active && payload && payload.length) {
+        return (
+            <div className="bg-white dark:bg-gray-800 p-3 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg">
+                <p className="font-medium">{`${label}`}</p>
+                {payload.map((entry, index) => (
+                    <p key={index} style={{ color: entry.color }}>
+                        {`${entry.dataKey === 'revenue' ? 'Revenue: NPR ' :
+                           entry.dataKey === 'occupancyRate' ? 'Occupancy: ' :
+                           entry.dataKey + ': '}${entry.value}${entry.dataKey === 'occupancyRate' ? '%' : ''}`}
+                    </p>
+                ))}
+            </div>
+        );
+    }
+    return null;
+};
+
 const ChartsSection = () => {
     const { bookings, movies, isLoading } = useShow();
 
@@ -150,24 +174,6 @@ const ChartsSection = () => {
     const movieStatusData = calculateMovieStatusDistribution();
     const bookingStatusData = calculateBookingStatusDistribution();
 
-    const CustomTooltip = ({ active, payload, label }: any) => {
-        if (active && payload && payload.length) {
-            return (
-                <div className="bg-white dark:bg-gray-800 p-3 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg">
-                    <p className="font-medium">{`${label}`}</p>
-                    {payload.map((entry: any, index: number) => (
-                        <p key={index} style={{ color: entry.color }}>
-                            {`${entry.dataKey === 'revenue' ? 'Revenue: NPR ' : 
-                               entry.dataKey === 'occupancyRate' ? 'Occupancy: ' : 
-                               entry.dataKey + ': '}${entry.value}${entry.dataKey === 'occupancyRate' ? '%' : ''}`}
-                        </p>
-                    ))}
-                </div>
-            );
-        }
-        return null;
-    };
-    
     return (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
             {/* Revenue Trend Chart */}

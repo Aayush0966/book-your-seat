@@ -27,8 +27,13 @@ export default function SeatView3D({ hall, eye, mode, selected, booked, artUrl, 
   const motion = useRef(reducedMotion);
   const [tip, setTip] = useState<{ seat: HallSeat; x: number; y: number } | null>(null);
   const [failed, setFailed] = useState(false);
-  pick.current = onPick;
-  motion.current = reducedMotion;
+
+  // Keep the latest callbacks/flags for the theatre's event handlers.
+  // Declared first so it runs before the effects below in the same commit.
+  useEffect(() => {
+    pick.current = onPick;
+    motion.current = reducedMotion;
+  });
 
   useEffect(() => {
     const canvas = canvasRef.current!;
@@ -42,6 +47,9 @@ export default function SeatView3D({ hall, eye, mode, selected, booked, artUrl, 
         },
       });
     } catch {
+      // WebGL availability is only known once the scene is created after
+      // mount, so this state genuinely comes from an external system.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFailed(true);
       return;
     }

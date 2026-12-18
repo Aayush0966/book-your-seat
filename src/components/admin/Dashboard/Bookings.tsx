@@ -7,7 +7,7 @@ import { BookingStatus } from '@prisma/client';
 import StatsCards from './StatsCards';
 import { useShow } from '@/context/showContext';
 import HeaderSection from './HeaderSection';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Pagination from '@/components/ui/Pagination';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -20,19 +20,23 @@ import { Coupon } from "@/types/movie";
 import axios from "axios";
 import AdminLoader from '../AdminLoader';
 
+// Default coupon expiry: 30 days out, as a yyyy-mm-dd date-input value.
+const defaultCouponExpiry = () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+
 
 const Bookings = () => {
   const { bookings, isLoading: contextLoading, refetchAll } = useShow();
   const [currentPage, setCurrentPage] = useState(1);
   const [activeTab, setActiveTab] = useState("bookings");
   const [coupons, setCoupons] = useState<Coupon[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [newCoupon, setNewCoupon] = useState({
+  // Coupons load on mount, so start in the loading state.
+  const [isLoading, setIsLoading] = useState(true);
+  const [newCoupon, setNewCoupon] = useState(() => ({
     code: "",
     discount: 10,
-    expiryDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], 
+    expiryDate: defaultCouponExpiry(),
     isActive: true
-  });
+  }));
 
   
   const itemsPerPage = 10; 
@@ -60,12 +64,10 @@ const Bookings = () => {
     return <Badge className={styles[status as keyof typeof styles]}>{status}</Badge>;
   };
 
-  useEffect(() => {
-    fetchCoupons();
-  }, []);
-
-  const fetchCoupons = async () => {
-    setIsLoading(true);
+  // The fetch itself: state only changes once the request settles, so the
+  // mount effect can call it directly. fetchCoupons adds the loading flag
+  // for refreshes triggered by the admin.
+  const loadCoupons = useCallback(async () => {
     try {
       const response = await axios.get("/api/admin/coupons");
       if (response.data) {
@@ -84,7 +86,19 @@ const Bookings = () => {
         } finally {
       setIsLoading(false);
         }
-      };
+      }, []);
+
+  const fetchCoupons = async () => {
+    setIsLoading(true);
+    await loadCoupons();
+  };
+
+  useEffect(() => {
+    // Coupons come from the admin API after mount; there is no server-side
+    // data layer for this client dashboard, so the fetch lives in an effect.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadCoupons();
+  }, [loadCoupons]);
 
   const generateCouponCode  = () => {
     const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -106,7 +120,7 @@ const Bookings = () => {
         setNewCoupon({
           code: "",
           discount: 10,
-          expiryDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+          expiryDate: defaultCouponExpiry(),
           isActive: true
         });
         // Refresh all data after coupon creation
@@ -385,7 +399,7 @@ const Bookings = () => {
             <li>Use the search bar to quickly find specific bookings</li>
             <li>Filter bookings by date range and status</li>
             <li>Export reports for detailed analysis</li>
-            <li>Click on "View Details" to see complete booking information</li>
+            <li>Click on &quot;View Details&quot; to see complete booking information</li>
           </ul>
         </div>
       )}

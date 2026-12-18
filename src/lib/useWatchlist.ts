@@ -1,33 +1,49 @@
 'use client'
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
 // A watchlist saved on this device (localStorage), shared by every card on
 // the page through a window event so toggling one updates the others.
 const KEY = 'bys-watchlist';
 const EVENT = 'bys-watchlist-change';
+const EMPTY: number[] = [];
+
+// useSyncExternalStore needs a snapshot that only changes identity when the
+// stored value does, so cache the parsed ids against the raw string.
+let cachedRaw: string | null = null;
+let cachedIds: number[] = EMPTY;
+// Set when localStorage refuses writes: the list then lives for this page only.
+let fallbackIds: number[] | null = null;
 
 const read = (): number[] => {
+  if (fallbackIds) return fallbackIds;
+  let raw: string | null;
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) || '[]');
-    return Array.isArray(raw) ? raw.filter((n) => Number.isInteger(n)) : [];
+    raw = localStorage.getItem(KEY);
   } catch {
-    return [];
+    return EMPTY;
   }
+  if (raw === cachedRaw) return cachedIds;
+  cachedRaw = raw;
+  try {
+    const parsed = JSON.parse(raw || '[]');
+    cachedIds = Array.isArray(parsed) ? parsed.filter((n) => Number.isInteger(n)) : EMPTY;
+  } catch {
+    cachedIds = EMPTY;
+  }
+  return cachedIds;
+};
+
+const subscribe = (onChange: () => void) => {
+  window.addEventListener(EVENT, onChange);
+  window.addEventListener('storage', onChange);
+  return () => {
+    window.removeEventListener(EVENT, onChange);
+    window.removeEventListener('storage', onChange);
+  };
 };
 
 export function useWatchlist() {
-  const [ids, setIds] = useState<number[]>([]);
-
-  useEffect(() => {
-    setIds(read());
-    const sync = () => setIds(read());
-    window.addEventListener(EVENT, sync);
-    window.addEventListener('storage', sync);
-    return () => {
-      window.removeEventListener(EVENT, sync);
-      window.removeEventListener('storage', sync);
-    };
-  }, []);
+  const ids = useSyncExternalStore(subscribe, read, () => EMPTY);
 
   const toggle = useCallback((id: number) => {
     const current = read();
@@ -36,8 +52,8 @@ export function useWatchlist() {
       localStorage.setItem(KEY, JSON.stringify(next));
     } catch {
       // storage unavailable: keep it for this page only
+      fallbackIds = next;
     }
-    setIds(next);
     window.dispatchEvent(new Event(EVENT));
     return next.includes(id);
   }, []);
