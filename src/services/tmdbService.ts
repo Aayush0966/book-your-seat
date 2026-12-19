@@ -8,8 +8,7 @@ import { cinemaAt, cinemaDayStart, DAY_SEC } from "@/lib/cinemaTime";
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const IMG_BASE = "https://image.tmdb.org/t/p";
 
-const getApiKey = () =>
-    process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY;
+const getApiKey = () => process.env.TMDB_API_KEY;
 
 // How long (in days) a movie's shows stay available once created.
 const SHOW_WINDOW_DAYS = 21;
@@ -90,7 +89,7 @@ interface TmdbMovieDetails {
 const tmdbFetch = async <T>(path: string, params: Record<string, string> = {}): Promise<T> => {
     const apiKey = getApiKey();
     if (!apiKey) {
-        throw new Error("TMDB API key is not configured (set TMDB_API_KEY or NEXT_PUBLIC_TMDB_API_KEY)");
+        throw new Error("TMDB API key is not configured (set TMDB_API_KEY)");
     }
 
     const search = new URLSearchParams({ api_key: apiKey, ...params });

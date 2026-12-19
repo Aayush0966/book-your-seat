@@ -38,7 +38,7 @@ export const BasicInfoStep = ({ movieDetails, handleChange, handleGenreChange }:
     setLoading(true);
     try {
       const response = await axios.get<{ results: TmdbMovie[] }>(
-        `${searchMovieByTitleApiUrl}?query=${query}&api_key=${process.env.NEXT_PUBLIC_TMDB_API_KEY}`
+        `${searchMovieByTitleApiUrl}?query=${encodeURIComponent(query)}`
       );
       setSearchResult(response.data.results.slice(0, 3)); 
       setShowDropdown(true);
