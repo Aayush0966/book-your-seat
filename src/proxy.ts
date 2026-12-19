@@ -5,7 +5,10 @@ import {getToken} from 'next-auth/jwt'
 // pages, prices, info pages and the 404 page) is open to visitors.
 const PRIVATE_PAGES = ['/profile', '/booking', '/ticket', '/paymentSuccess', '/paymentFailure']
 // Public API routes (no session needed).
-const PUBLIC_API = ['/api/admin', '/api/auth', '/api/sync-movies', '/api/cleanup-expired-bookings', '/api/contact']
+// /api/tmdb is the allowlisted TMDB proxy (search/movie, movie/upcoming
+// only); the key stays server-side, and the admin dashboard that calls it
+// uses its own admin token, not a NextAuth session.
+const PUBLIC_API = ['/api/admin', '/api/auth', '/api/sync-movies', '/api/cleanup-expired-bookings', '/api/contact', '/api/tmdb']
 
 export async function proxy(request: NextRequest) {
   // Skip middleware for service worker and static files
