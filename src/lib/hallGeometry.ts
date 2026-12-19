@@ -166,8 +166,12 @@ export function buildHall(totalSeats: number, type: ScreenType = 'STANDARD'): Ha
 }
 
 /**
- * Best run of `count` free seats side by side in one block (never across an
- * aisle), judged by the weakest view in the group and then by the average.
+ * Best `count` free seats. Prefers one run side by side in a block (never
+ * across an aisle), judged by the weakest view in the group and then the
+ * average. When no single run fits — the widest block holds 6, so 7+ never
+ * fits together — it still returns the best seats available, in the largest
+ * chunks possible, split across rows/aisles and kept close to each other.
+ * Returns fewer than `count` only when fewer free seats exist.
  */
 export function bestSeats(hall: Hall, count: number, isTaken: (id: string) => boolean): HallSeat[] {
   const blocks: [number, number][] = [
@@ -175,25 +179,52 @@ export function bestSeats(hall: Hall, count: number, isTaken: (id: string) => bo
     [AISLES_AFTER[0] + 1, AISLES_AFTER[1]],
     [AISLES_AFTER[1] + 1, SEATS_PER_ROW - 1],
   ];
-  let best: HallSeat[] = [];
-  let bestRank = -Infinity;
-  for (let row = 0; row < hall.rows; row++) {
-    const line = hall.seats.slice(row * SEATS_PER_ROW, (row + 1) * SEATS_PER_ROW);
-    for (const [a, b] of blocks) {
-      for (let start = a; start + count - 1 <= b; start++) {
-        const group = line.slice(start, start + count);
-        if (group.some((s) => isTaken(s.id))) continue;
-        const scores = group.map((s) => s.view.score);
-        // View scores are rounded, so many groups tie, and the first one
-        // found (left block) used to win. Break ties towards the centre line.
-        const offCentre = Math.abs(group.reduce((t, s) => t + s.x, 0) / count);
-        const rank = Math.min(...scores) * 2 + scores.reduce((t, v) => t + v, 0) / count - offCentre * 1.5;
-        if (rank > bestRank) {
-          bestRank = rank;
-          best = group;
+
+  // Best single run of exactly `n`, optionally biased towards seats already
+  // picked so split groups stay near each other.
+  const bestRun = (n: number, taken: (id: string) => boolean, near: HallSeat[]): HallSeat[] => {
+    let best: HallSeat[] = [];
+    let bestRank = -Infinity;
+    for (let row = 0; row < hall.rows; row++) {
+      const line = hall.seats.slice(row * SEATS_PER_ROW, (row + 1) * SEATS_PER_ROW);
+      for (const [a, b] of blocks) {
+        for (let start = a; start + n - 1 <= b; start++) {
+          const group = line.slice(start, start + n);
+          if (group.some((seat) => taken(seat.id))) continue;
+          const scores = group.map((seat) => seat.view.score);
+          // View scores are rounded, so many groups tie, and the first one
+          // found (left block) used to win. Break ties towards the centre line.
+          const offCentre = Math.abs(group.reduce((t, seat) => t + seat.x, 0) / n);
+          let rank = Math.min(...scores) * 2 + scores.reduce((t, v) => t + v, 0) / n - offCentre * 1.5;
+          if (near.length) {
+            const cx = near.reduce((t, seat) => t + seat.x, 0) / near.length;
+            const cz = near.reduce((t, seat) => t + seat.z, 0) / near.length;
+            const gx = group.reduce((t, seat) => t + seat.x, 0) / n;
+            const gz = group.reduce((t, seat) => t + seat.z, 0) / n;
+            rank -= Math.hypot(gx - cx, gz - cz) * 4;
+          }
+          if (rank > bestRank) {
+            bestRank = rank;
+            best = group;
+          }
         }
       }
     }
+    return best;
+  };
+
+  const picked: HallSeat[] = [];
+  const pickedIds = new Set<string>();
+  while (picked.length < count) {
+    let chunk: HallSeat[] = [];
+    for (let n = count - picked.length; n >= 1 && !chunk.length; n--) {
+      chunk = bestRun(n, (id) => isTaken(id) || pickedIds.has(id), picked);
+    }
+    if (!chunk.length) break;
+    for (const seat of chunk) {
+      picked.push(seat);
+      pickedIds.add(seat.id);
+    }
   }
-  return best;
+  return picked.sort((a, b) => a.row - b.row || a.col - b.col);
 }

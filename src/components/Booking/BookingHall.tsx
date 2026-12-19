@@ -78,7 +78,8 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
   const [wide, setWide] = useState(false);
   const roomRef = useRef<HTMLElement>(null);
   const [heat, setHeat] = useState(false);
-  // How many tickets: seat picks are capped at this, and Continue needs exactly this many.
+  // Ticket count follows the seats picked: clicking a seat never needs the
+  // stepper first. The stepper only sets how many "Best seats" looks for.
   const [party, setParty] = useState(() => Math.min(MAX_PARTY, Math.max(2, selectedSeats.length)));
   const [lookToken, setLookToken] = useState(0);
   const [notice, setNotice] = useState('');
@@ -116,14 +117,21 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
     (seat: HallSeat) => {
       if (booked.has(seat.id)) return;
       setEyeId(seat.id);
-      if (selected.has(seat.id)) return setSelectedSeats(selectedSeats.filter((id) => id !== seat.id));
-      if (selectedSeats.length >= party) {
-        setNotice(`You're booking ${party} ${party === 1 ? 'ticket' : 'tickets'}. Remove a seat or add a ticket first.`);
+      if (selected.has(seat.id)) {
+        const next = selectedSeats.filter((id) => id !== seat.id);
+        setSelectedSeats(next);
+        setParty(Math.max(1, next.length));
         return;
       }
-      setSelectedSeats([...selectedSeats, seat.id]);
+      if (selectedSeats.length >= MAX_PARTY) {
+        setNotice(`You can book up to ${MAX_PARTY} seats at once.`);
+        return;
+      }
+      const next = [...selectedSeats, seat.id];
+      setSelectedSeats(next);
+      setParty(next.length);
     },
-    [booked, selected, selectedSeats, setSelectedSeats, party],
+    [booked, selected, selectedSeats, setSelectedSeats],
   );
 
   const changeParty = (next: number) => {
@@ -173,11 +181,17 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
 
   const findBest = () => {
     const group = bestSeats(hall, party, (id) => booked.has(id));
-    if (!group.length) return setNotice(`No ${party} seats together are free. Try fewer.`);
+    if (!group.length) return setNotice('No seats are free for this show.');
     setSelectedSeats(group.map((s) => s.id));
+    setParty(group.length);
     setEyeId(group[Math.floor((group.length - 1) / 2)].id);
     if (view === '3d') setCamera('seat');
-    setNotice(`Best ${party === 1 ? 'seat' : `${party} together`}: ${group.map((s) => s.label).join(', ')}`);
+    const labels = group.map((s) => s.label).join(', ');
+    const together =
+      group.every((s) => s.row === group[0].row) && group.every((s, i) => i === 0 || s.col === group[i - 1].col + 1);
+    if (group.length < party) setNotice(`Only ${group.length} ${group.length === 1 ? 'seat is' : 'seats are'} free, so we picked ${group.length === 1 ? 'it' : 'those'}: ${labels}`);
+    else if (!together) setNotice(`Best ${group.length} seats picked: ${labels}. They are not all together.`);
+    else setNotice(`Best ${party === 1 ? 'seat' : `${party} together`}: ${labels}`);
   };
 
   // Keyboard: arrows move your seat in 3D, Escape steps back out.
@@ -223,8 +237,7 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
   const worst = chosen.length ? chosen.reduce((a, b) => (b.view.score < a.view.score ? b : a)) : null;
   const average = chosen.length ? Math.round(chosen.reduce((t, s) => t + s.view.score, 0) / chosen.length) : 0;
   const dateLabel = selectedDate ? formatCinemaDate(Math.floor(new Date(selectedDate).getTime() / 1000)) : '';
-  const missing = party - chosen.length;
-  const canContinue = chosen.length > 0 && missing === 0;
+  const canContinue = chosen.length > 0;
 
   const tab = (active: boolean) =>
     cn(
@@ -447,7 +460,7 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
           <div>
             <div className="flex items-center justify-between gap-2">
               <strong className="whitespace-nowrap">
-                Your seats <span className="font-normal text-[#a8a6b2]">{`${chosen.length}/${party}`}</span>
+                Your seats{chosen.length > 0 && <span className="font-normal text-[#a8a6b2]"> {chosen.length} selected</span>}
               </strong>
               <div className="flex items-center rounded-full border border-white/10 text-xs">
                 <button onClick={() => changeParty(party - 1)} disabled={party <= 1} className="grid h-8 w-7 place-items-center text-[#bcbac3] hover:text-white disabled:opacity-30" aria-label="One ticket fewer">
@@ -518,7 +531,7 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
             disabled={!canContinue}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary py-4 font-semibold text-white shadow-lg shadow-primary/25 transition hover:-translate-y-0.5 hover:bg-dark-primary disabled:translate-y-0 disabled:opacity-40"
           >
-            {chosen.length && missing > 0 ? `Pick ${missing} more ${missing === 1 ? 'seat' : 'seats'}` : 'Continue to payment'}
+            Continue to payment
             {canContinue && <ArrowRight className="h-4 w-4" />}
           </button>
         </aside>
@@ -532,7 +545,7 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
             <p className="font-semibold">{rs(total)}</p>
           </div>
           <button onClick={() => setStep('Payment')} disabled={!canContinue} className="flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">
-            {missing > 0 ? `${missing} more` : 'Continue'}
+            Continue
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
