@@ -250,7 +250,7 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
     <div className="mx-auto w-full max-w-[1500px] pb-24 text-[#faf8f9] lg:pb-0">
       <BookingSteps current={1} onStep={() => setStep('DateBook')} />
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:gap-7">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)] lg:gap-7">
         <section ref={roomRef} className={cn('flex min-w-0 flex-col', wide && 'fixed inset-0 z-[1000] bg-[#09090d] p-2 sm:p-4')}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <h1 className={cn('text-xl font-semibold tracking-tight sm:text-2xl', wide && 'hidden sm:block')}>Choose your seats</h1>
@@ -421,7 +421,7 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
           )}
         </section>
 
-        <aside className="grid content-start gap-5 rounded-[22px] border border-white/[0.08] bg-[#15151b]/95 p-5 shadow-[0_15px_45px_#0003] backdrop-blur sm:p-6 lg:sticky lg:top-24">
+        <aside className="grid w-full min-w-0 content-start gap-5 self-start rounded-[22px] border border-white/[0.08] bg-[#15151b]/95 p-5 shadow-[0_15px_45px_#0003] backdrop-blur sm:p-6 lg:sticky lg:top-24">
           <div className="flex gap-4">
             {movie.posterUrl && (
               <Image src={movie.posterUrl} alt="" width={84} height={118} className="h-[118px] w-[84px] shrink-0 rounded-lg object-cover shadow-[0_6px_20px_#0007]" />
@@ -440,16 +440,16 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
           </div>
 
           <div className="grid gap-3 border-y border-white/10 py-4 text-sm">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-2.5 font-medium">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <span className="flex min-w-0 items-center gap-2.5 font-medium">
                 <MapPin className="h-4 w-4 text-[#a8a6b2]" />
                 {`Hall ${selectedShow.screen?.screenNumber ?? ''} · ${screenLabel}`}
               </span>
-              <button onClick={() => setStep('DateBook')} className="text-xs font-medium text-[#ff7182] hover:text-[#ff9aa6]">
+              <button onClick={() => setStep('DateBook')} className="shrink-0 text-xs font-medium text-[#ff7182] hover:text-[#ff9aa6]">
                 Change showtime
               </button>
             </div>
-            <span className="flex items-center gap-2.5 font-medium">
+            <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-medium">
               <CalendarDays className="h-4 w-4 text-[#a8a6b2]" />
               {dateLabel}
               <Clock className="ml-3 h-4 w-4 text-[#a8a6b2]" />
@@ -458,11 +458,11 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
           </div>
 
           <div>
-            <div className="flex items-center justify-between gap-2">
-              <strong className="whitespace-nowrap">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2.5">
+              <strong className="min-w-0">
                 Your seats{chosen.length > 0 && <span className="font-normal text-[#a8a6b2]"> {chosen.length} selected</span>}
               </strong>
-              <div className="flex items-center rounded-full border border-white/10 text-xs">
+              <div className="flex shrink-0 items-center rounded-full border border-white/10 text-xs">
                 <button onClick={() => changeParty(party - 1)} disabled={party <= 1} className="grid h-8 w-7 place-items-center text-[#bcbac3] hover:text-white disabled:opacity-30" aria-label="One ticket fewer">
                   <Minus className="h-3.5 w-3.5" />
                 </button>
@@ -513,9 +513,9 @@ const BookingHall: FC<{ movie: Movie }> = ({ movie }) => {
                   </div>
                 ) : null;
               })}
-              <div className="flex justify-between">
-                <span>View quality</span>
-                <span style={{ color: scoreColor(average) }}>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="shrink-0">View quality</span>
+                <span className="min-w-0 text-right" style={{ color: scoreColor(average) }}>
                   {average}/100{worst && worst.view.score < 60 ? ` · ${worst.label} ${worst.view.verdict.toLowerCase()}` : ''}
                 </span>
               </div>
