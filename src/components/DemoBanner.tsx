@@ -3,15 +3,16 @@ import { useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { Loader2, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { verifyUser } from '@/app/auth/actions';
-import { CredentialsType } from '@/types/auth';
+import { signIn } from 'next-auth/react';
+import { useRouter } from 'next/navigation';
 import { DEMO_EMAIL, DEMO_PASSWORD } from '@/lib/demo';
 
 const DEMO = { email: DEMO_EMAIL, password: DEMO_PASSWORD };
 
 /** Shown to signed-out visitors: one click into a working demo account. */
 export default function DemoBanner() {
-  const { data: session, status } = useSession();
+  const { data: session, status, update: updateSession } = useSession();
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
 
   // The home page is cached, so the signed-in check lives here instead of
@@ -20,14 +21,25 @@ export default function DemoBanner() {
 
   const start = async () => {
     setLoading(true);
-    const res = await verifyUser(DEMO as unknown as CredentialsType);
-    if (res?.error) {
+    // Client-side sign-in on purpose: the old server action forced Next to
+    // re-render the home page while we reloaded it, and that race could
+    // flash the built-in "This page couldn't load" error screen for a second
+    // before the reload landed. signIn() here is a plain fetch; the session
+    // context updates and this banner hides itself, no reload needed.
+    let res;
+    try {
+      res = await signIn('credentials', { ...DEMO, redirect: false });
+    } catch {
+      res = null;
+    }
+    if (!res || res.error) {
       setLoading(false);
       toast.error('The demo account is unavailable right now. Try signing up instead.');
       return;
     }
     toast.success('Signed in to the demo account');
-    window.location.reload();
+    await updateSession();
+    router.refresh();
   };
 
   return (

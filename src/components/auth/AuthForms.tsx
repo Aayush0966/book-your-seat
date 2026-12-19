@@ -4,7 +4,8 @@ import { Eye, EyeOff, Mail, Lock, User, Phone, Loader2, ArrowRight, Sparkles } f
 import toast from 'react-hot-toast';
 import axios, { AxiosError } from 'axios';
 import Link from 'next/link';
-import { verifyUser } from '@/app/auth/actions';
+import { signIn, useSession } from 'next-auth/react';
+import { useRouter } from 'next/navigation';
 import { CredentialsType } from '@/types/auth';
 import { DEMO_EMAIL, DEMO_PASSWORD } from '@/lib/demo';
 import { Field, primaryButton } from './AuthShell';
@@ -63,20 +64,35 @@ const SignInForm = ({ showPassword, setShowPassword, email, setEmail, password, 
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState('');
 
+  const router = useRouter();
+  const { update: updateSession } = useSession();
+
   const signInWith = async (credentials: CredentialsType, mode: 'form' | 'demo') => {
     setLoading(mode);
     setFormError('');
-    const response = await verifyUser(credentials);
-    if (response?.error) {
+    // Client-side sign-in on purpose: the old server action forced Next to
+    // re-render this route while we hard-navigated away, and that race could
+    // flash the built-in "This page couldn't load" error screen for a second
+    // before the navigation landed. signIn() here is a plain fetch, then a
+    // soft navigation with the session already in context.
+    let response;
+    try {
+      response = await signIn('credentials', { ...credentials, redirect: false });
+    } catch {
+      response = null;
+    }
+    if (!response || response.error) {
       setLoading(false);
-      const message = mode === 'demo' ? 'The demo account is unavailable right now. Please try again in a moment.' : response.error;
+      const message = mode === 'demo' ? 'The demo account is unavailable right now. Please try again in a moment.' : 'Invalid credentials.';
       setFormError(message);
       toast.error(message);
       return;
     }
     toast.success(mode === 'demo' ? 'Signed in to the demo account' : 'Signed in successfully!');
-    // Full page load so the new session is picked up everywhere.
-    window.location.href = afterSignIn();
+    await updateSession();
+    // Keep the loading state until the next page takes over.
+    router.replace(afterSignIn());
+    router.refresh();
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {

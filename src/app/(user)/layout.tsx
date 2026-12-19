@@ -2,7 +2,6 @@
 import type { Metadata } from 'next';
 import '@/app/globals.css';
 import Navigation from '@/components/Navigation';
-import {SessionProvider } from 'next-auth/react';
 import { TooltipProvider } from '@radix-ui/react-tooltip';
 import Footer from '@/components/Footer';
 
@@ -23,13 +22,14 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // No SessionProvider here: the root layout already provides one, and a
+  // second nested provider kept its own stale session state (nav stayed
+  // "Sign in" after a soft-navigation login).
   return (
-        <SessionProvider>
         <TooltipProvider>
         <Navigation />
         {children}
         <Footer />
         </TooltipProvider>
-        </SessionProvider>
   );
 }
