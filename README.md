@@ -5,7 +5,7 @@
 
 Movie ticket booking with live seat selection, eSewa and Khalti payments, digital tickets and an admin dashboard.
 
-**[Open the live demo →](https://bookyourseat.vercel.app)**
+**[Open the live demo →](https://bookyourseat.lowkeybuilds.dev)**
 
 </div>
 
