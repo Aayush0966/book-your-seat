@@ -41,7 +41,7 @@ export default function RootLayout({
         <ServiceWorkerRegistration />
         {children}
         </SessionProvider>
-        <Script src="https://apogee.lowkeybuilds.dev/tracker.js" data-site="922bfaa122f185521219c95f6" strategy="afterInteractive" />
+        <Script src="https://apogee.lowkeybuilds.dev/tracker.js" data-site="c1gvayh0c6q0a2bcjmumvv47r" strategy="afterInteractive" />
       </body>
     </html>
   );
