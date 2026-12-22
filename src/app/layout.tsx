@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Script from "next/script";
 import '@/app/globals.css';
 import { SessionProvider } from 'next-auth/react';
 import { Toaster } from 'react-hot-toast';
@@ -40,6 +41,7 @@ export default function RootLayout({
         <ServiceWorkerRegistration />
         {children}
         </SessionProvider>
+        <Script src="https://apogee.lowkeybuilds.dev/tracker.js" data-site="922bfaa122f185521219c95f6" strategy="afterInteractive" />
       </body>
     </html>
   );
